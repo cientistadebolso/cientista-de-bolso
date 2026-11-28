@@ -16,15 +16,96 @@ st.set_page_config(page_title="Cientista de Bolso", page_icon="🔬", layout="ce
 
 st.markdown("""
 <style>
-.stApp {background-color:#F5F8F5;}
-h1,h2,h3 {color:#315F52;}
-p,label,li {color:#34463F;line-height:1.7;}
-.stButton>button {min-height:48px;border-radius:14px;font-size:16px;
- border:1px solid #A9C9BA;background:#E5F0E9;color:#285747;}
-.stTextInput input,.stTextArea textarea {font-size:17px;border-radius:12px;}
-.stRadio label {font-size:16px;}
-div[data-testid="stFileUploader"] {border:1px dashed #A9C9BA;border-radius:12px;}
-.small-help {background:#EAF3ED;padding:10px 14px;border-radius:14px;margin:4px 0;}
+/* Fundo branco puro para contraste máximo */
+.stApp {
+    background-color: #FFFFFF;
+}
+
+/* Títulos bem grandes e em preto puro */
+h1 {
+    color: #000000 !important;
+    font-size: 38px !important;
+    font-weight: 800 !important;
+    line-height: 1.3 !important;
+}
+h2 {
+    color: #000000 !important;
+    font-size: 30px !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+}
+h3 {
+    color: #111111 !important;
+    font-size: 25px !important;
+    font-weight: 700 !important;
+}
+
+/* Textos, perguntas e listas bem maiores e escuros */
+p, label, li, .stMarkdown {
+    color: #000000 !important;
+    font-size: 22px !important;
+    line-height: 1.6 !important;
+    font-weight: 500 !important;
+}
+
+/* Botões grandes, escuros e fáceis de tocar no celular */
+.stButton>button {
+    min-height: 60px !important;
+    border-radius: 14px !important;
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    border: 3px solid #000000 !important;
+    background-color: #F0F4F8 !important;
+    color: #000000 !important;
+    padding: 12px 20px !important;
+}
+.stButton>button:hover {
+    background-color: #D9E2EC !important;
+    border-color: #000000 !important;
+}
+
+/* Caixas onde a criança digita */
+.stTextInput input, .stTextArea textarea {
+    font-size: 22px !important;
+    color: #000000 !important;
+    background-color: #FFFFFF !important;
+    border: 2px solid #000000 !important;
+    border-radius: 12px !important;
+    padding: 12px !important;
+}
+
+/* Opções de múltipla escolha (bolinhas) */
+.stRadio label {
+    font-size: 22px !important;
+    color: #000000 !important;
+    padding: 8px 0 !important;
+}
+.stRadio div[role="radiogroup"] > label {
+    background-color: #F8F9FA;
+    border: 2px solid #111111;
+    border-radius: 12px;
+    padding: 14px 16px !important;
+    margin-bottom: 10px !important;
+}
+
+/* Área de enviar foto */
+div[data-testid="stFileUploader"] {
+    border: 2px dashed #000000 !important;
+    border-radius: 12px !important;
+    padding: 10px !important;
+}
+
+/* Caixas de palavras de apoio */
+.small-help {
+    background-color: #F0F4F8 !important;
+    color: #000000 !important;
+    border: 2px solid #111111 !important;
+    font-size: 21px !important;
+    font-weight: 600 !important;
+    padding: 14px 18px !important;
+    border-radius: 14px !important;
+    margin: 8px 0 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -330,7 +411,7 @@ if modo == "👧 Área do aluno":
                                mime="text/plain", use_container_width=True)
             st.caption("Este resumo em texto pode ser salvo ou enviado ao professor. O PDF/imagem pode ser acrescentado em uma próxima versão.")
 
-      # Mensagens do professor para o aluno
+        # Mensagens do professor para o aluno
         if st.session_state.get("atividade_id") and supabase:
             try:
                 atual = supabase.table("respostas_alunos").select("*").eq("id", st.session_state.atividade_id).limit(1).execute()
@@ -342,7 +423,6 @@ if modo == "👧 Área do aluno":
                         st.success("🚀 Sua missão extra: " + item["missao_extra"])
             except Exception:
                 pass
-       
 
 elif modo == "👩‍🏫 Área do professor":
     st.title("👩‍🏫 Painel do professor")
