@@ -3,6 +3,8 @@ import streamlit.components.v1 as components
 import html
 import json
 import os
+import urllib.error
+import urllib.request
 import uuid
 from datetime import date, datetime
 from io import BytesIO
@@ -10,6 +12,7 @@ from io import BytesIO
 # =========================================================
 # CIENTISTA DE BOLSO — versão ampliada
 # Banco compartilhado opcional: Supabase
+# IA opcional para perguntas livres: Google Gemini API
 # =========================================================
 
 st.set_page_config(page_title="Cientista de Bolso", page_icon="🔬", layout="centered")
@@ -110,9 +113,12 @@ div[data-testid="stFileUploader"] {
 """, unsafe_allow_html=True)
 
 # ---------- Dados das investigações ----------
+# Dica: no campo "video", você pode colar um link do YouTube (ex.: "https://www.youtube.com/watch?v=...")
+# ou o caminho de um arquivo de vídeo no repositório (ex.: "video_poca.mp4"). Se deixar "", não aparece vídeo.
 investigacoes = {
     "pao": {
         "titulo": "Por que o pão cresce?", "emoji": "🍞",
+        "video": "",
         "hipoteses": ["O fermento produz um gás.", "A farinha aumenta de tamanho.", "O pão cresce sozinho."],
         "materiais": ["Um copo transparente.", "Água morna, nunca quente.", "Fermento biológico seco.", "Um pouco de açúcar.", "Uma colher."],
         "passos": ["Coloque um pouco de água morna no copo.", "Acrescente uma pequena quantidade de fermento.", "Coloque uma pitada de açúcar.", "Misture devagar.", "Observe o que acontece durante alguns minutos."],
@@ -125,6 +131,7 @@ investigacoes = {
     },
     "poca": {
         "titulo": "Para onde vai a água da poça?", "emoji": "💧",
+        "video": "",
         "hipoteses": ["A água vira vapor e vai para o ar.", "A água entra no chão.", "A água desaparece completamente."],
         "materiais": ["Dois pratos iguais.", "Um pouco de água.", "Um local com sol.", "Um local com sombra."],
         "passos": ["Coloque a mesma quantidade de água nos dois pratos.", "Deixe um prato em um local com sol.", "Deixe o outro em um local com sombra.", "Observe os pratos depois de algum tempo.", "Compare a quantidade de água."],
@@ -137,6 +144,7 @@ investigacoes = {
     },
     "coracao": {
         "titulo": "Por que o coração acelera quando corremos?", "emoji": "❤️",
+        "video": "",
         "hipoteses": ["O coração bate mais rápido para levar sangue pelo corpo.", "O coração fica cansado e para de funcionar.", "O coração bate mais rápido porque fazemos barulho."],
         "materiais": ["Um relógio ou cronômetro.", "Um local seguro para ficar em pé.", "A ajuda de um adulto."],
         "passos": ["Sente-se e descanse por alguns minutos.", "Com ajuda de um adulto, perceba os batimentos no pulso.", "Conte os batimentos durante 30 segundos, se conseguir.", "Marche devagar no mesmo lugar por 30 segundos.", "Pare, descanse e perceba novamente os batimentos."],
@@ -148,6 +156,102 @@ investigacoes = {
         "apoio": ["coração", "rápido", "sangue", "respiração", "descanso"]
     }
 }
+
+def get_gemini_key():
+    try:
+        return st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY", "")).strip()
+    except Exception:
+        return os.getenv("GEMINI_API_KEY", "").strip()
+
+def gerar_investigacao_ia(pergunta_usuario):
+    """Gera automaticamente uma investigação completa usando a API gratuita do Google Gemini."""
+    api_key = get_gemini_key()
+    if not api_key:
+        return None, "Configure GEMINI_API_KEY nos Secrets do Streamlit para liberar perguntas livres com Inteligência Artificial."
+
+    prompt = f"""
+Você é um professor de Ciências para crianças e educação inclusiva.
+Crie uma investigação científica simples, segura e acessível para responder à seguinte pergunta de uma criança:
+"{pergunta_usuario}"
+
+Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, seguindo exatamente esta estrutura:
+{{
+  "titulo": "Pergunta formatada de forma clara e curta",
+  "emoji": "1 emoji adequado ao tema",
+  "video": "",
+  "hipoteses": [
+    "Hipótese 1 correta em linguagem simples para criança",
+    "Hipótese 2 plausível mas incorreta em linguagem simples",
+    "Hipótese 3 alternativa simples"
+  ],
+  "materiais": [
+    "Material caseiro seguro 1",
+    "Material caseiro seguro 2",
+    "Material caseiro seguro 3"
+  ],
+  "passos": [
+    "Passo 1 curto e claro",
+    "Passo 2 curto e claro",
+    "Passo 3 curto e claro",
+    "Passo 4 curto e claro"
+  ],
+  "sensoriais": [
+    "BARULHO: ...",
+    "ÁGUA/TOQUE: ...",
+    "CHEIRO: ...",
+    "VISUAL: ..."
+  ],
+  "observacoes": [
+    "Pergunta de observação 1?",
+    "Pergunta de observação 2?",
+    "Pergunta de observação 3?",
+    "O que você observou?"
+  ],
+  "explicacao": "Explicação científica clara, correta e acessível em 3 a 4 frases curtas.",
+  "curta": "Explicação bem curtinha em 2 a 3 frases muito simples para quem ainda não lê.",
+  "cuidado": "Aviso de segurança claro recomendando supervisão de um adulto e sem uso de fogo, produtos tóxicos ou objetos cortantes.",
+  "apoio": ["palavra1", "palavra2", "palavra3", "palavra4", "palavra5"]
+}}
+"""
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.4,
+            "responseMimeType": "application/json"
+        }
+    }
+
+    try:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        texto_resposta = body["candidates"][0]["content"]["parts"][0]["text"].strip()
+        if texto_resposta.startswith("```"):
+            texto_resposta = texto_resposta.strip("`")
+            if texto_resposta.startswith("json"):
+                texto_resposta = texto_resposta[4:].strip()
+        dados_gerados = json.loads(texto_resposta)
+
+        campos_obrigatorios = [
+            "titulo", "emoji", "hipoteses", "materiais", "passos",
+            "sensoriais", "observacoes", "explicacao", "curta", "cuidado", "apoio"
+        ]
+        for campo in campos_obrigatorios:
+            if campo not in dados_gerados or not dados_gerados[campo]:
+                return None, "A Inteligência Artificial retornou um formato incompleto. Tente novamente."
+        dados_gerados.setdefault("video", "")
+        return dados_gerados, None
+    except urllib.error.HTTPError as err:
+        return None, f"Erro ao consultar o Gemini (HTTP {err.code}). Verifique sua chave GEMINI_API_KEY."
+    except Exception as exc:
+        return None, f"Não foi possível gerar a investigação agora: {exc}"
 
 def get_supabase():
     """Conecta se os segredos do Supabase estiverem configurados."""
@@ -203,9 +307,9 @@ def speak(text):
     components.html(f"""
     <button onclick='window.speechSynthesis.cancel();let u=new SpeechSynthesisUtterance({safe});
     u.lang="pt-BR";u.rate=0.88;window.speechSynthesis.speak(u);'
-    style="background:#E5F0E9;color:#285747;border:1px solid #A9C9BA;
-    border-radius:12px;padding:10px 16px;font-size:16px;width:100%;cursor:pointer;">
-    🔊 Ouvir enunciado</button>""", height=52)
+    style="background:#E5F0E9;color:#285747;border:2px solid #000000;
+    border-radius:12px;padding:12px 16px;font-size:18px;font-weight:700;width:100%;cursor:pointer;">
+    🔊 Ouvir enunciado</button>""", height=58)
 
 def audio_bytes(upload):
     if upload is None:
@@ -254,7 +358,7 @@ if modo == "👧 Área do aluno":
         elif "coração" in p or "coracao" in p:
             chave = "coracao"
         else:
-            chave = None
+            chave = "ia"
     else:
         texto_pergunta = escolha if escolha != "Escolha uma pergunta..." else ""
 
@@ -263,20 +367,40 @@ if modo == "👧 Área do aluno":
             st.error("Preencha seu nome completo e sua turma antes de começar.")
         elif not texto_pergunta:
             st.warning("Escolha ou escreva uma pergunta primeiro.")
-        elif not chave:
-            st.warning("Esta pergunta ainda não tem uma investigação pronta. Por enquanto, escolha uma das três perguntas disponíveis.")
+        elif chave == "ia":
+            with st.spinner("🤖 Criando sua investigação científica..."):
+                dados_ia, erro_ia = gerar_investigacao_ia(texto_pergunta)
+            if erro_ia:
+                st.warning(erro_ia)
+            else:
+                st.session_state.atividade_id = str(uuid.uuid4())
+                st.session_state.investigacao = "ia"
+                st.session_state.dados_ia = dados_ia
+                st.session_state.etapa = 0
+                st.session_state.respostas = {}
+                st.session_state.reacoes = {}
+                st.session_state.caixa_ativa = 0
+                st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
+                st.session_state.concluida = False
+                st.rerun()
         else:
             st.session_state.atividade_id = str(uuid.uuid4())
             st.session_state.investigacao = chave
+            st.session_state.dados_ia = None
             st.session_state.etapa = 0
             st.session_state.respostas = {}
             st.session_state.reacoes = {}
+            st.session_state.caixa_ativa = 0
             st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
             st.session_state.concluida = False
             st.rerun()
 
     if st.session_state.get("investigacao"):
-        dados = investigacoes[st.session_state.investigacao]
+        if st.session_state.investigacao == "ia" and st.session_state.get("dados_ia"):
+            dados = st.session_state.dados_ia
+        else:
+            dados = investigacoes[st.session_state.investigacao]
+
         etapa = st.session_state.get("etapa", 0)
         st.divider()
         st.subheader(f'{dados["emoji"]} {dados["titulo"]}')
@@ -295,6 +419,9 @@ if modo == "👧 Área do aluno":
             st.markdown("## 2. 🧪 Vamos testar!")
             enunciado = "Antes de começar, vamos conhecer a experiência."
             st.write(enunciado); speak(enunciado)
+            video_url = (dados.get("video") or "").strip()
+            if video_url:
+                st.video(video_url)
             st.markdown("### Como será a experiência?")
             for aviso in dados["sensoriais"]:
                 st.info(aviso)
@@ -307,20 +434,47 @@ if modo == "👧 Área do aluno":
                 st.write(f"**{i}.** {passo}")
         elif etapa == 2:
             st.markdown("## 3. 👀 O que aconteceu?")
-            for pergunta in dados["observacoes"]:
-                st.write("• " + pergunta)
+            observacoes_dict = {}
+            caixa_ativa = st.session_state.get("caixa_ativa", 0)
+
+            for idx, pergunta in enumerate(dados["observacoes"]):
+                st.markdown(f"**{idx + 1}. {pergunta}**")
                 speak(pergunta)
-            respostas["observacao"] = st.text_area("Minhas observações:",
-                placeholder="Eu observei que...", height=130, key="texto_observacao")
-            st.markdown("**Palavras que podem ajudar:**")
-            apoio = st.session_state.get("apoio_palavras", "")
+                chave_caixa = f"texto_observacao_{idx}"
+                valor = st.text_area(
+                    f"Resposta para a pergunta {idx + 1}:",
+                    placeholder="Escreva aqui o que você observou...",
+                    height=100,
+                    key=chave_caixa,
+                    label_visibility="collapsed"
+                )
+                observacoes_dict[pergunta] = valor
+                if valor.strip():
+                    st.session_state.caixa_ativa = idx
+
+            respostas["observacoes"] = observacoes_dict
+            respostas["observacao"] = "\n".join(
+                f"{perg}: {resp}" for perg, resp in observacoes_dict.items() if resp.strip()
+            )
+
+            st.markdown("**Palavras que podem ajudar (clique para inserir na resposta):**")
+            alvo_idx = st.selectbox(
+                "Em qual pergunta inserir a palavra?",
+                options=list(range(len(dados["observacoes"]))),
+                index=min(caixa_ativa, len(dados["observacoes"]) - 1),
+                format_func=lambda i: f"Pergunta {i + 1}: {dados['observacoes'][i]}",
+                key="seletor_caixa_apoio"
+            )
             cols = st.columns(len(dados["apoio"]))
             for i, palavra in enumerate(dados["apoio"]):
                 with cols[i]:
                     if st.button(palavra, key=f"apoio_{etapa}_{i}"):
-                        st.session_state.apoio_palavras = (apoio + " " + palavra).strip()
-                        st.session_state.texto_observacao = (st.session_state.get("texto_observacao", "") + " " + palavra).strip()
+                        chave_destino = f"texto_observacao_{alvo_idx}"
+                        atual = st.session_state.get(chave_destino, "")
+                        st.session_state[chave_destino] = (atual + " " + palavra).strip()
+                        st.session_state.caixa_ativa = alvo_idx
                         st.rerun()
+
             foto = st.file_uploader("📷 Envie uma foto ou desenho do experimento",
                                     type=["png", "jpg", "jpeg"], key="foto_experimento")
             if foto:
@@ -396,7 +550,7 @@ if modo == "👧 Área do aluno":
         if st.session_state.get("concluida") and st.session_state.get("registro_final"):
             registro = st.session_state.registro_final
             st.divider()
-            st.title("🏅 Pequeno Cientista da Fermentação")
+            st.title("🏅 Pequeno Cientista!")
             st.success("Sua investigação foi concluída. Veja seu resumo!")
             resumo = {
                 "Cientista": registro["nome"], "Turma": registro["turma"],
@@ -405,7 +559,7 @@ if modo == "👧 Área do aluno":
                 "Autoavaliação": registro["respostas"].get("autoavaliacao", "")
             }
             st.json(resumo)
-            texto = "CIENTISTA DE BOLSO\nPEQUENO CIENTISTA DA FERMENTAÇÃO\n\n" + json.dumps(resumo, ensure_ascii=False, indent=2)
+            texto = "CIENTISTA DE BOLSO\nPEQUENO CIENTISTA\n\n" + json.dumps(resumo, ensure_ascii=False, indent=2)
             st.download_button("⬇️ Baixar resumo", data=texto.encode("utf-8"),
                                file_name="resumo_pequeno_cientista.txt",
                                mime="text/plain", use_container_width=True)
