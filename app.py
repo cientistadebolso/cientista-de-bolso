@@ -108,6 +108,13 @@ div[data-testid="stFileUploader"] {
     margin-top: 12px;
     margin-bottom: 16px;
 }
+.emblema-cientista {
+    background-color: #EEF7F2;
+    border: 2px solid #285747;
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+}
 .ficha-cabecalho {
     border-bottom: 2px solid #E0E0E0;
     padding-bottom: 14px;
@@ -119,6 +126,7 @@ div[data-testid="stFileUploader"] {
     background-color: #F8FAFC;
     border-left: 5px solid #285747;
     border-radius: 8px;
+    break-inside: avoid;
 }
 .ficha-rotulo {
     font-weight: 800;
@@ -346,6 +354,19 @@ investigacoes = {
         "apoio": ["coração", "rápido", "sangue", "respiração", "descanso"]
     }
 }
+
+def formatar_data_br(valor_data):
+    """Formata datas YYYY-MM-DD ou date em DD/MM/AAAA."""
+    if not valor_data:
+        return ""
+    if isinstance(valor_data, date):
+        return valor_data.strftime("%d/%m/%Y")
+    texto = str(valor_data).strip()
+    match = re.match(r"^(\d{4})-(\d{2})-(\d{2})", texto)
+    if match:
+        ano, mes, dia = match.groups()
+        return f"{dia}/{mes}/{ano}"
+    return texto
 
 def get_gemini_key():
     try:
@@ -576,10 +597,11 @@ def exibir_desenho(dados_dict):
     )
 
 def montar_html_resumo(registro):
-    """Gera um documento HTML organizado estilo atividade escolar com foto embutida."""
+    """Gera um documento HTML organizado estilo atividade escolar com emblema, foto e retorno."""
     respostas = registro.get("respostas") or {}
     reacoes = registro.get("reacoes") or {}
     obs_dict = respostas.get("observacoes") or {}
+    data_br = formatar_data_br(registro.get("data_atividade", ""))
 
     etapas_nomes = {
         "0": "Etapa 1 — Minha ideia",
@@ -606,6 +628,10 @@ def montar_html_resumo(registro):
         val = reacoes.get(k, reacoes.get(int(k), "—"))
         reacoes_html += f"<li><strong>{etapas_nomes[k]}:</strong> {val}</li>"
 
+    audio_html = ""
+    if registro.get("audio_presente"):
+        audio_html = '<div style="margin-top:10px;font-weight:700;color:#1B4332;">🎙️ Áudio de observação anexado pelo aluno.</div>'
+
     foto_html = ""
     foto_b64 = registro.get("foto_base64")
     foto_mime = registro.get("foto_mime") or "image/jpeg"
@@ -619,25 +645,49 @@ def montar_html_resumo(registro):
         </div>
         """
 
+    professor_html = ""
+    feedback_prof = (registro.get("feedback_professor") or "").strip()
+    missao_prof = (registro.get("missao_extra") or "").strip()
+    if feedback_prof or missao_prof:
+        itens_prof = ""
+        if feedback_prof:
+            itens_prof += f'<p><strong>💬 Retorno do professor:</strong> {feedback_prof}</p>'
+        if missao_prof:
+            itens_prof += f'<p><strong>🚀 Missão extra:</strong> {missao_prof}</p>'
+        professor_html = f"""
+        <div class="bloco" style="border-left-color:#1D4ED8;background:#EFF6FF;">
+          <div class="rotulo">👩‍🏫 Orientações do professor</div>
+          {itens_prof}
+        </div>
+        """
+
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
 <title>Resumo — {registro.get("nome", "Pequeno Cientista")}</title>
 <style>
-  body {{ font-family: Arial, sans-serif; max-width: 780px; margin: 30px auto; padding: 24px; color: #111111; background: #FFFFFF; }}
+  @page {{ margin: 18mm; }}
+  @media print {{
+    body {{ margin: 0; padding: 0; }}
+  }}
+  body {{ font-family: Arial, sans-serif; max-width: 780px; margin: 24px auto; padding: 20px; color: #111111; background: #FFFFFF; }}
   .caixa {{ border: 2px solid #111111; border-radius: 14px; padding: 22px; }}
+  .emblema {{ background: #EEF7F2; border: 2px solid #285747; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }}
   h1 {{ margin-top: 0; color: #1B4332; }}
-  .bloco {{ background: #F8FAFC; border-left: 5px solid #285747; padding: 12px 16px; margin: 14px 0; border-radius: 6px; }}
+  .bloco {{ background: #F8FAFC; border-left: 5px solid #285747; padding: 12px 16px; margin: 14px 0; border-radius: 6px; page-break-inside: avoid; }}
   .rotulo {{ font-weight: 700; margin-bottom: 4px; }}
 </style>
 </head>
 <body>
   <div class="caixa">
-    <h1>🏅 Cientista de Bolso — Registro de Investigação</h1>
+    <div class="emblema">
+      <strong>🏅 Certificado de Pequeno Cientista</strong> — Parabéns por investigar com curiosidade e atenção!
+    </div>
+    <h1>🔬 Cientista de Bolso — Registro de Investigação</h1>
     <p><strong>Cientista:</strong> {registro.get("nome", "")} &nbsp;|&nbsp;
        <strong>Turma:</strong> {registro.get("turma", "")} &nbsp;|&nbsp;
-       <strong>Data:</strong> {registro.get("data_atividade", "")}</p>
+       <strong>Data:</strong> {data_br}</p>
     <p><strong>Investigação:</strong> {registro.get("titulo", "")}</p>
 
     <div class="bloco">
@@ -648,6 +698,7 @@ def montar_html_resumo(registro):
     <div class="bloco">
       <div class="rotulo">👀 O que aconteceu na observação:</div>
       {obs_html}
+      {audio_html}
       {foto_html}
     </div>
 
@@ -665,6 +716,8 @@ def montar_html_resumo(registro):
       <div class="rotulo">😊 Como me senti em cada etapa:</div>
       <ul>{reacoes_html}</ul>
     </div>
+
+    {professor_html}
   </div>
 </body>
 </html>"""
@@ -674,6 +727,7 @@ def exibir_resumo_bonito(registro):
     respostas = registro.get("respostas") or {}
     reacoes = registro.get("reacoes") or {}
     obs_dict = respostas.get("observacoes") or {}
+    data_br = formatar_data_br(registro.get("data_atividade", ""))
 
     etapas_nomes = {
         "0": "1. Eu acho que...",
@@ -684,11 +738,15 @@ def exibir_resumo_bonito(registro):
 
     st.markdown('<div class="ficha-atividade">', unsafe_allow_html=True)
     st.markdown(
+        f'<div class="emblema-cientista">'
+        f'<strong>🏅 Emblema de Pequeno Cientista</strong><br>'
+        f'<span><strong>{registro.get("nome", "")}</strong> • Turma <strong>{registro.get("turma", "")}</strong> • {data_br}</span>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+    st.markdown(
         f'<div class="ficha-cabecalho">'
-        f'<h3>🏅 {registro.get("titulo", "")}</h3>'
-        f'<p><strong>Cientista:</strong> {registro.get("nome", "")} &nbsp;•&nbsp; '
-        f'<strong>Turma:</strong> {registro.get("turma", "")} &nbsp;•&nbsp; '
-        f'<strong>Data:</strong> {registro.get("data_atividade", "")}</p>'
+        f'<h3>🔎 {registro.get("titulo", "")}</h3>'
         f'</div>',
         unsafe_allow_html=True
     )
@@ -708,10 +766,11 @@ def exibir_resumo_bonito(registro):
             st.markdown(f'<p style="margin-bottom:8px;"><strong>{perg}</strong><br>{texto_resp}</p>', unsafe_allow_html=True)
     else:
         st.write(respostas.get("observacao") or "Não respondido")
+    if registro.get("audio_presente"):
+        st.markdown('<p style="margin-top:8px;"><strong>🎙️ Áudio de observação:</strong> Áudio anexado pelo aluno.</p>', unsafe_allow_html=True)
     st.markdown('</div>', unsafe_allow_html=True)
 
     foto_b64 = registro.get("foto_base64")
-    foto_mime = registro.get("foto_mime") or "image/jpeg"
     foto_nome = registro.get("foto_nome") or "Foto do experimento"
     if foto_b64:
         try:
@@ -741,6 +800,16 @@ def exibir_resumo_bonito(registro):
         val = reacoes.get(k, reacoes.get(int(k), "—"))
         st.write(f"• **{etapas_nomes[k]}** {val}")
     st.markdown('</div>', unsafe_allow_html=True)
+
+    feedback_prof = (registro.get("feedback_professor") or "").strip()
+    missao_prof = (registro.get("missao_extra") or "").strip()
+    if feedback_prof or missao_prof:
+        st.markdown('<div class="ficha-bloco"><div class="ficha-rotulo">👩‍🏫 Retorno do professor</div>', unsafe_allow_html=True)
+        if feedback_prof:
+            st.markdown(f'<p style="margin-bottom:8px;"><strong>Comentário:</strong> {feedback_prof}</p>', unsafe_allow_html=True)
+        if missao_prof:
+            st.markdown(f'<p style="margin-bottom:0;"><strong>🚀 Missão extra:</strong> {missao_prof}</p>', unsafe_allow_html=True)
+        st.markdown('</div>', unsafe_allow_html=True)
 
     st.markdown('</div>', unsafe_allow_html=True)
 
@@ -1050,7 +1119,14 @@ if modo == "👧 Área do aluno":
                         st.balloons()
 
         if st.session_state.get("concluida") and st.session_state.get("registro_final"):
-            registro = st.session_state.registro_final
+            registro = dict(st.session_state.registro_final)
+            if st.session_state.get("atividade_id") and supabase:
+                try:
+                    atual = supabase.table("respostas_alunos").select("*").eq("id", st.session_state.atividade_id).limit(1).execute()
+                    if atual.data:
+                        registro.update(atual.data[0])
+                except Exception:
+                    pass
             st.divider()
             st.title("🏅 Pequeno Cientista!")
             st.success("Sua investigação foi concluída e enviada junto com o que você escreveu e anexou.")
@@ -1095,16 +1171,39 @@ elif modo == "👩‍🏫 Área do professor":
         if not registros:
             st.info("Ainda não há atividades enviadas.")
         else:
-            st.metric("Atividades recebidas", len(registros))
-            for reg in registros:
+            filtro_rapido = st.radio(
+                "Visão rápida:",
+                ["Todos", "Precisam de ajuda", "Sem retorno enviado"],
+                horizontal=True,
+                key="filtro_professor"
+            )
+            registros_filtrados = []
+            for r in registros:
+                reacoes_r = r.get("reacoes") or {}
+                precisa_r = any("Preciso de ajuda" in str(v) for v in reacoes_r.values())
+                sem_retorno_r = not (r.get("feedback_professor") or "").strip() and not (r.get("missao_extra") or "").strip()
+                if filtro_rapido == "Precisam de ajuda" and not precisa_r:
+                    continue
+                if filtro_rapido == "Sem retorno enviado" and not sem_retorno_r:
+                    continue
+                registros_filtrados.append(r)
+
+            st.metric("Atividades exibidas", len(registros_filtrados))
+            if not registros_filtrados:
+                st.info("Nenhuma atividade corresponde a esse filtro.")
+            for reg in registros_filtrados:
                 reacoes = reg.get("reacoes") or {}
                 precisa = any("Preciso de ajuda" in str(v) for v in reacoes.values())
-                titulo = f'{"🆘 " if precisa else ""}{reg.get("nome","Aluno")} — {reg.get("turma","")} — {reg.get("status","Em andamento")}'
+                data_br = formatar_data_br(reg.get("data_atividade", ""))
+                titulo = f'{"🆘 " if precisa else ""}{reg.get("nome","Aluno")} — {reg.get("turma","")} — {data_br}'
                 with st.expander(titulo):
+                    if precisa:
+                        st.error("Este aluno marcou 'Preciso de ajuda' em pelo menos uma etapa.")
                     exibir_resumo_bonito(reg)
-                    st.write("Áudio de observação:", "Sim" if reg.get("audio_presente") else "Não")
-                    feedback = st.text_area("Enviar retorno em texto", key=f"feedback_{reg.get('id')}")
-                    missao = st.text_area("Liberar missão extra", key=f"missao_{reg.get('id')}",
+                    if reg.get("audio_presente") and st.session_state.get("atividade_id") == reg.get("id") and st.session_state.get("audio_bytes"):
+                        st.audio(st.session_state.audio_bytes)
+                    feedback = st.text_area("Enviar retorno em texto", value=reg.get("feedback_professor") or "", key=f"feedback_{reg.get('id')}")
+                    missao = st.text_area("Liberar missão extra", value=reg.get("missao_extra") or "", key=f"missao_{reg.get('id')}",
                                           placeholder="Ex.: O que aconteceria se colocássemos menos açúcar?")
                     if st.button("Enviar retorno e missão", key=f"enviar_{reg.get('id')}"):
                         if update_record(reg.get("id"), {
