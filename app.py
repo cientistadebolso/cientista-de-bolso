@@ -3,6 +3,7 @@ import streamlit.components.v1 as components
 import html
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 import uuid
@@ -113,12 +114,11 @@ div[data-testid="stFileUploader"] {
 """, unsafe_allow_html=True)
 
 # ---------- Dados das investigações ----------
-# Dica: no campo "video", você pode colar um link do YouTube (ex.: "https://www.youtube.com/watch?v=...")
-# ou o caminho de um arquivo de vídeo no repositório (ex.: "video_poca.mp4"). Se deixar "", não aparece vídeo.
 investigacoes = {
     "pao": {
         "titulo": "Por que o pão cresce?", "emoji": "🍞",
-        "video": "",
+        "imagem": "",
+        "legenda_imagem": "Desenho ilustrativo da experiência do fermento",
         "hipoteses": ["O fermento produz um gás.", "A farinha aumenta de tamanho.", "O pão cresce sozinho."],
         "materiais": ["Um copo transparente.", "Água morna, nunca quente.", "Fermento biológico seco.", "Um pouco de açúcar.", "Uma colher."],
         "passos": ["Coloque um pouco de água morna no copo.", "Acrescente uma pequena quantidade de fermento.", "Coloque uma pitada de açúcar.", "Misture devagar.", "Observe o que acontece durante alguns minutos."],
@@ -131,7 +131,8 @@ investigacoes = {
     },
     "poca": {
         "titulo": "Para onde vai a água da poça?", "emoji": "💧",
-        "video": "",
+        "imagem": "",
+        "legenda_imagem": "Desenho ilustrativo da água no sol e na sombra",
         "hipoteses": ["A água vira vapor e vai para o ar.", "A água entra no chão.", "A água desaparece completamente."],
         "materiais": ["Dois pratos iguais.", "Um pouco de água.", "Um local com sol.", "Um local com sombra."],
         "passos": ["Coloque a mesma quantidade de água nos dois pratos.", "Deixe um prato em um local com sol.", "Deixe o outro em um local com sombra.", "Observe os pratos depois de algum tempo.", "Compare a quantidade de água."],
@@ -144,7 +145,8 @@ investigacoes = {
     },
     "coracao": {
         "titulo": "Por que o coração acelera quando corremos?", "emoji": "❤️",
-        "video": "",
+        "imagem": "",
+        "legenda_imagem": "Desenho ilustrativo do movimento e batimentos",
         "hipoteses": ["O coração bate mais rápido para levar sangue pelo corpo.", "O coração fica cansado e para de funcionar.", "O coração bate mais rápido porque fazemos barulho."],
         "materiais": ["Um relógio ou cronômetro.", "Um local seguro para ficar em pé.", "A ajuda de um adulto."],
         "passos": ["Sente-se e descanse por alguns minutos.", "Com ajuda de um adulto, perceba os batimentos no pulso.", "Conte os batimentos durante 30 segundos, se conseguir.", "Marche devagar no mesmo lugar por 30 segundos.", "Pare, descanse e perceba novamente os batimentos."],
@@ -164,7 +166,7 @@ def get_gemini_key():
         return os.getenv("GEMINI_API_KEY", "").strip()
 
 def gerar_investigacao_ia(pergunta_usuario):
-    """Gera automaticamente uma investigação completa usando a API gratuita do Google Gemini."""
+    """Gera automaticamente uma investigação completa + desenho vetorial SVG usando a API do Gemini."""
     api_key = get_gemini_key()
     if not api_key:
         return None, "Configure GEMINI_API_KEY nos Secrets do Streamlit para liberar perguntas livres com Inteligência Artificial."
@@ -178,7 +180,9 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
 {{
   "titulo": "Pergunta formatada de forma clara e curta",
   "emoji": "1 emoji adequado ao tema",
-  "video": "",
+  "imagem": "",
+  "legenda_imagem": "Desenho ilustrativo da experiência",
+  "svg_desenho": "<svg viewBox=\\"0 0 600 280\\" xmlns=\\"http://www.w3.org/2000/svg\\">...</svg>",
   "hipoteses": [
     "Hipótese 1 correta em linguagem simples para criança",
     "Hipótese 2 plausível mas incorreta em linguagem simples",
@@ -212,6 +216,11 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
   "cuidado": "Aviso de segurança claro recomendando supervisão de um adulto e sem uso de fogo, produtos tóxicos ou objetos cortantes.",
   "apoio": ["palavra1", "palavra2", "palavra3", "palavra4", "palavra5"]
 }}
+
+Regras para svg_desenho:
+- Crie um desenho infantil limpo, colorido e fácil de entender com formas geométricas (circle, rect, ellipse, polygon, path, line).
+- NÃO coloque elementos <text> ou palavras dentro do SVG.
+- Use cores claras e contrastantes sobre um fundo suave.
 """
 
     modelos_para_tentar = [
@@ -276,10 +285,59 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
         for campo in campos_obrigatorios:
             if campo not in dados_gerados or not dados_gerados[campo]:
                 return None, "A Inteligência Artificial retornou um formato incompleto. Tente novamente."
-        dados_gerados.setdefault("video", "")
+        dados_gerados.setdefault("imagem", "")
+        dados_gerados.setdefault("legenda_imagem", "Desenho ilustrativo da experiência")
+        dados_gerados.setdefault("svg_desenho", "")
         return dados_gerados, None
     except Exception as exc:
         return None, f"Não foi possível interpretar a resposta da Inteligência Artificial: {exc}"
+
+def sanitizar_svg(svg_str):
+    """Remove tags arriscadas ou textos indesejados de um SVG gerado pela IA."""
+    if not svg_str:
+        return ""
+    match = re.search(r"<svg\b.*?</svg>", svg_str, flags=re.DOTALL | re.IGNORECASE)
+    if not match:
+        return ""
+    limpo = match.group(0)
+    limpo = re.sub(r"<script\b.*?</script>", "", limpo, flags=re.DOTALL | re.IGNORECASE)
+    limpo = re.sub(r"<text\b.*?</text>", "", limpo, flags=re.DOTALL | re.IGNORECASE)
+    limpo = re.sub(r'\son[a-z]+\s*=\s*"[^"]*"', "", limpo, flags=re.IGNORECASE)
+    limpo = re.sub(r"<svg\b", '<svg style="max-width:100%;height:auto;display:block;margin:0 auto;"', limpo, count=1, flags=re.IGNORECASE)
+    return limpo
+
+def exibir_desenho(dados_dict):
+    """Exibe imagem salva/URL ou desenho vetorial SVG gerado para a investigação."""
+    alvo = (dados_dict.get("imagem") or "").strip()
+    legenda = (dados_dict.get("legenda_imagem") or "").strip()
+    svg_raw = (dados_dict.get("svg_desenho") or "").strip()
+
+    if alvo.startswith("http://") or alvo.startswith("https://"):
+        st.image(alvo, caption=legenda or None, use_container_width=True)
+        return
+    if alvo and os.path.exists(alvo):
+        if alvo.lower().endswith(".svg"):
+            with open(alvo, "r", encoding="utf-8") as f:
+                svg_limpo = sanitizar_svg(f.read())
+            if svg_limpo:
+                if legenda:
+                    st.caption(legenda)
+                components.html(
+                    f'<div style="background:#FFFFFF;border:2px solid #111111;border-radius:14px;padding:12px;">{svg_limpo}</div>',
+                    height=300
+                )
+        else:
+            st.image(alvo, caption=legenda or None, use_container_width=True)
+        return
+
+    svg_limpo = sanitizar_svg(svg_raw)
+    if svg_limpo:
+        if legenda:
+            st.caption(legenda)
+        components.html(
+            f'<div style="background:#FFFFFF;border:2px solid #111111;border-radius:14px;padding:12px;">{svg_limpo}</div>',
+            height=300
+        )
 
 def get_supabase():
     """Conecta se os segredos do Supabase estiverem configurados."""
@@ -408,6 +466,7 @@ if modo == "👧 Área do aluno":
                 st.session_state.respostas = {}
                 st.session_state.reacoes = {}
                 st.session_state.caixa_ativa = 0
+                st.session_state.palavra_pendente = None
                 st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
                 st.session_state.concluida = False
                 st.rerun()
@@ -419,6 +478,7 @@ if modo == "👧 Área do aluno":
             st.session_state.respostas = {}
             st.session_state.reacoes = {}
             st.session_state.caixa_ativa = 0
+            st.session_state.palavra_pendente = None
             st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
             st.session_state.concluida = False
             st.rerun()
@@ -447,9 +507,7 @@ if modo == "👧 Área do aluno":
             st.markdown("## 2. 🧪 Vamos testar!")
             enunciado = "Antes de começar, vamos conhecer a experiência."
             st.write(enunciado); speak(enunciado)
-            video_url = (dados.get("video") or "").strip()
-            if video_url:
-                st.video(video_url)
+            exibir_desenho(dados)
             st.markdown("### Como será a experiência?")
             for aviso in dados["sensoriais"]:
                 st.info(aviso)
@@ -464,6 +522,17 @@ if modo == "👧 Área do aluno":
             st.markdown("## 3. 👀 O que aconteceu?")
             observacoes_dict = {}
             caixa_ativa = st.session_state.get("caixa_ativa", 0)
+
+            # Aplica palavra de apoio pendente ANTES de instanciar os widgets de texto
+            pendente = st.session_state.get("palavra_pendente")
+            if pendente:
+                idx_dest, palavra_inserir = pendente
+                chave_dest = f"texto_observacao_{idx_dest}"
+                atual_dest = st.session_state.get(chave_dest, "")
+                st.session_state[chave_dest] = (atual_dest + " " + palavra_inserir).strip()
+                st.session_state.palavra_pendente = None
+                st.session_state.caixa_ativa = idx_dest
+                caixa_ativa = idx_dest
 
             for idx, pergunta in enumerate(dados["observacoes"]):
                 st.markdown(f"**{idx + 1}. {pergunta}**")
@@ -497,10 +566,7 @@ if modo == "👧 Área do aluno":
             for i, palavra in enumerate(dados["apoio"]):
                 with cols[i]:
                     if st.button(palavra, key=f"apoio_{etapa}_{i}"):
-                        chave_destino = f"texto_observacao_{alvo_idx}"
-                        atual = st.session_state.get(chave_destino, "")
-                        st.session_state[chave_destino] = (atual + " " + palavra).strip()
-                        st.session_state.caixa_ativa = alvo_idx
+                        st.session_state.palavra_pendente = (alvo_idx, palavra)
                         st.rerun()
 
             foto = st.file_uploader("📷 Envie uma foto ou desenho do experimento",
