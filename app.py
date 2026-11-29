@@ -1708,7 +1708,7 @@ if modo == "👧 Área do aluno":
 
 elif modo == "👩‍🏫 Área do professor":
     st.title("👩‍🏫 Painel do professor")
-    st.write("Acompanhe as atividades enviadas, adicione perguntas e controle o uso de ajuda.")
+    st.write("Configure a turma, adicione perguntas e consulte um aluno por vez na barra lateral.")
     senha_configurada = st.secrets.get("SENHA_PROFESSOR", os.getenv("SENHA_PROFESSOR", ""))
     if not senha_configurada:
         st.warning("Configure SENHA_PROFESSOR nos Secrets do Streamlit antes de usar este painel com alunos.")
@@ -1717,8 +1717,117 @@ elif modo == "👩‍🏫 Área do professor":
     else:
         senha = st.text_input("Senha do professor", type="password")
         autenticado = senha == senha_configurada
+
     if autenticado:
-        with st.expander("⚙️ Controle de ajuda e avaliação para os alunos", expanded=True):
+        if not supabase:
+            st.warning("Modo de demonstração: sem Supabase, só aparecem registros desta sessão. Para acompanhar vários alunos em tempo real, configure o banco compartilhado.")
+
+        registros = load_records()
+
+        # ---------- Turmas, Alunos e Filtros na barra lateral ----------
+        st.sidebar.divider()
+        st.sidebar.subheader("📚 Turmas e Alunos")
+
+        opcoes_filtro_rapido = [
+            "Todos",
+            "Precisam de ajuda",
+            "Sem retorno enviado",
+            "Usaram ajuda na escrita",
+            "Sem ajuda na escrita"
+        ]
+        filtro_rapido = st.sidebar.selectbox(
+            "Visão rápida:",
+            opcoes_filtro_rapido,
+            key="filtro_professor_sidebar"
+        )
+
+        registros_filtro = []
+        for r in registros:
+            reacoes_r = r.get("reacoes") or {}
+            precisa_r = any("Preciso de ajuda" in str(v) for v in reacoes_r.values())
+            sem_retorno_r = not (r.get("feedback_professor") or "").strip() and not (r.get("missao_extra") or "").strip()
+            pediu_ajuda_r, _ = resumir_uso_ajuda(r)
+
+            if filtro_rapido == "Precisam de ajuda" and not precisa_r:
+                continue
+            if filtro_rapido == "Sem retorno enviado" and not sem_retorno_r:
+                continue
+            if filtro_rapido == "Usaram ajuda na escrita" and not pediu_ajuda_r:
+                continue
+            if filtro_rapido == "Sem ajuda na escrita" and pediu_ajuda_r:
+                continue
+            registros_filtro.append(r)
+
+        turmas_disponiveis = sorted({
+            (r.get("turma") or "Sem turma").strip() for r in registros_filtro
+        })
+        if turmas_disponiveis:
+            turma_selecionada = st.sidebar.selectbox(
+                "Turma:",
+                ["Todas as turmas"] + turmas_disponiveis,
+                key="prof_turma_sidebar"
+            )
+        else:
+            turma_selecionada = "Todas as turmas"
+
+        if turma_selecionada == "Todas as turmas":
+            regs_na_turma = registros_filtro
+        else:
+            regs_na_turma = [
+                r for r in registros_filtro
+                if (r.get("turma") or "Sem turma").strip() == turma_selecionada
+            ]
+
+        nomes_disponiveis = sorted({
+            (r.get("nome") or "Aluno").strip() for r in regs_na_turma
+        })
+        if nomes_disponiveis:
+            aluno_selecionado = st.sidebar.selectbox(
+                "Aluno:",
+                ["Todos os alunos"] + nomes_disponiveis,
+                key="prof_aluno_sidebar"
+            )
+        else:
+            aluno_selecionado = "Todos os alunos"
+
+        if aluno_selecionado == "Todos os alunos":
+            registros_exibidos = regs_na_turma
+        else:
+            registros_exibidos = [
+                r for r in regs_na_turma
+                if (r.get("nome") or "Aluno").strip() == aluno_selecionado
+            ]
+
+        st.sidebar.caption(f"Atividades encontradas: {len(registros_exibidos)}")
+
+        # Lista compacta na barra lateral para escolher qual atividade ver no centro
+        reg_escolhido = None
+        if registros_exibidos:
+            rotulos_envios = []
+            mapa_envios = {}
+            for idx_r, reg_item in enumerate(registros_exibidos):
+                reacoes_i = reg_item.get("reacoes") or {}
+                precisa_i = any("Preciso de ajuda" in str(v) for v in reacoes_i.values())
+                pediu_ajuda_i, _ = resumir_uso_ajuda(reg_item)
+                data_i = formatar_data_br(reg_item.get("data_atividade", ""))
+                nome_i = reg_item.get("nome") or "Aluno"
+                turma_i = reg_item.get("turma") or ""
+                titulo_i = reg_item.get("titulo") or "Investigação"
+                sinal_i = "💡" if pediu_ajuda_i else "✍️"
+                sos_i = "🆘 " if precisa_i else ""
+                rotulo = f"{sos_i}{nome_i} ({turma_i}) • {data_i} {sinal_i} — {titulo_i} [{idx_r + 1}]"
+                rotulos_envios.append(rotulo)
+                mapa_envios[rotulo] = reg_item
+
+            rotulo_ativo = st.sidebar.radio(
+                "Envio para abrir no centro:",
+                rotulos_envios,
+                key="prof_envio_ativo_sidebar"
+            )
+            reg_escolhido = mapa_envios.get(rotulo_ativo)
+
+        # ---------- Configurações gerais e cadastro de perguntas no centro ----------
+        with st.expander("⚙️ Controle de ajuda e avaliação para os alunos", expanded=False):
             opcoes_modo_ajuda = [
                 "Liberar respostas prontas e IA (estudo)",
                 "Liberar só respostas prontas",
@@ -1850,65 +1959,49 @@ elif modo == "👩‍🏫 Área do professor":
                             save_config_professor(modo_ajuda_ativo, mostrar_ajuda_no_resumo, atualizadas)
                             st.rerun()
 
-        if not supabase:
-            st.warning("Modo de demonstração: sem Supabase, só aparecem registros desta sessão. Para acompanhar vários alunos em tempo real, configure o banco compartilhado.")
-        registros = load_records()
+        # ---------- Apenas o envio selecionado aparece no centro ----------
+        st.divider()
         if not registros:
             st.info("Ainda não há atividades enviadas.")
+        elif not reg_escolhido:
+            st.info("👈 Selecione uma turma e um aluno na barra lateral para ver a atividade.")
         else:
-            filtro_rapido = st.radio(
-                "Visão rápida:",
-                ["Todos", "Precisam de ajuda", "Sem retorno enviado", "Usaram ajuda na escrita", "Sem ajuda na escrita"],
-                horizontal=True,
-                key="filtro_professor"
+            reacoes = reg_escolhido.get("reacoes") or {}
+            precisa = any("Preciso de ajuda" in str(v) for v in reacoes.values())
+            pediu_ajuda_reg, texto_ajuda_reg = resumir_uso_ajuda(reg_escolhido)
+            data_br = formatar_data_br(reg_escolhido.get("data_atividade", ""))
+
+            st.subheader(f'{reg_escolhido.get("nome", "Aluno")} • Turma {reg_escolhido.get("turma", "")} • {data_br}')
+            if precisa:
+                st.error("Este aluno marcou 'Preciso de ajuda' em pelo menos uma etapa.")
+            if pediu_ajuda_reg:
+                st.info(f"🧭 Uso de ajuda: {texto_ajuda_reg}")
+            else:
+                st.success("✍️ Respostas enviadas sem uso de frase pronta ou IA.")
+
+            exibir_resumo_bonito(reg_escolhido, mostrar_registro_ajuda=True)
+
+            feedback = st.text_area(
+                "Enviar retorno em texto",
+                value=reg_escolhido.get("feedback_professor") or "",
+                key=f"feedback_{reg_escolhido.get('id')}"
             )
-            registros_filtrados = []
-            for r in registros:
-                reacoes_r = r.get("reacoes") or {}
-                precisa_r = any("Preciso de ajuda" in str(v) for v in reacoes_r.values())
-                sem_retorno_r = not (r.get("feedback_professor") or "").strip() and not (r.get("missao_extra") or "").strip()
-                pediu_ajuda_r, _ = resumir_uso_ajuda(r)
+            missao = st.text_area(
+                "Liberar missão extra",
+                value=reg_escolhido.get("missao_extra") or "",
+                key=f"missao_{reg_escolhido.get('id')}",
+                placeholder="Ex.: O que aconteceria se colocássemos menos açúcar?"
+            )
+            if st.button("Enviar retorno e missão", key=f"enviar_{reg_escolhido.get('id')}", use_container_width=True):
+                if update_record(reg_escolhido.get("id"), {
+                    "feedback_professor": feedback,
+                    "missao_extra": missao,
+                    "atualizado_em": datetime.now().isoformat(timespec="seconds")
+                }):
+                    st.success("Retorno atualizado.")
+                    st.rerun()
 
-                if filtro_rapido == "Precisam de ajuda" and not precisa_r:
-                    continue
-                if filtro_rapido == "Sem retorno enviado" and not sem_retorno_r:
-                    continue
-                if filtro_rapido == "Usaram ajuda na escrita" and not pediu_ajuda_r:
-                    continue
-                if filtro_rapido == "Sem ajuda na escrita" and pediu_ajuda_r:
-                    continue
-                registros_filtrados.append(r)
-
-            st.metric("Atividades exibidas", len(registros_filtrados))
-            if not registros_filtrados:
-                st.info("Nenhuma atividade corresponde a esse filtro.")
-            for reg in registros_filtrados:
-                reacoes = reg.get("reacoes") or {}
-                precisa = any("Preciso de ajuda" in str(v) for v in reacoes.values())
-                pediu_ajuda_reg, texto_ajuda_reg = resumir_uso_ajuda(reg)
-                data_br = formatar_data_br(reg.get("data_atividade", ""))
-                sinal_ajuda = " • 💡 Usou ajuda" if pediu_ajuda_reg else " • ✍️ Sem ajuda"
-                titulo = f'{"🆘 " if precisa else ""}{reg.get("nome","Aluno")} — {reg.get("turma","")} — {data_br}{sinal_ajuda}'
-                with st.expander(titulo):
-                    if precisa:
-                        st.error("Este aluno marcou 'Preciso de ajuda' em pelo menos uma etapa.")
-                    if pediu_ajuda_reg:
-                        st.info(f"🧭 Uso de ajuda: {texto_ajuda_reg}")
-                    else:
-                        st.success("✍️ Respostas enviadas sem uso de frase pronta ou IA.")
-                    exibir_resumo_bonito(reg, mostrar_registro_ajuda=True)
-                    feedback = st.text_area("Enviar retorno em texto", value=reg.get("feedback_professor") or "", key=f"feedback_{reg.get('id')}")
-                    missao = st.text_area("Liberar missão extra", value=reg.get("missao_extra") or "", key=f"missao_{reg.get('id')}",
-                                          placeholder="Ex.: O que aconteceria se colocássemos menos açúcar?")
-                    if st.button("Enviar retorno e missão", key=f"enviar_{reg.get('id')}"):
-                        if update_record(reg.get("id"), {
-                            "feedback_professor": feedback,
-                            "missao_extra": missao,
-                            "atualizado_em": datetime.now().isoformat(timespec="seconds")
-                        }):
-                            st.success("Retorno atualizado.")
-                            st.rerun()
-            st.caption("Use o botão de atualizar do navegador para consultar novos envios.")
+            st.caption("Use a barra lateral para trocar de turma, aluno ou envio. Atualize a página para buscar novos envios.")
     elif senha:
         st.error("Senha incorreta.")
 
