@@ -942,11 +942,36 @@ def exibir_desenho(dados_dict):
     cenas = obter_cenas_tutorial(dados_dict)
     components.html(construir_player_tutorial(cenas, legenda), height=495)
 
+def registrar_ajuda(idx_pergunta, pergunta_texto, tipo_ajuda):
+    """Guarda na sessão quais perguntas receberam apoio (frase pronta ou IA)."""
+    uso = st.session_state.setdefault("ajudas_usadas", {})
+    chave = str(idx_pergunta)
+    item = uso.setdefault(chave, {"pergunta": pergunta_texto, "tipos": [], "vezes": 0})
+    if tipo_ajuda not in item["tipos"]:
+        item["tipos"].append(tipo_ajuda)
+    item["vezes"] = int(item.get("vezes", 0)) + 1
+
+def resumir_uso_ajuda(registro):
+    """Retorna (pediu_ajuda: bool, resumo_texto: str) a partir do registro."""
+    respostas = registro.get("respostas") or {}
+    uso = respostas.get("ajudas_usadas") or {}
+    if not isinstance(uso, dict) or not uso:
+        return False, "Não utilizou ajuda (resposta autônoma)."
+    partes = []
+    for k in sorted(uso.keys(), key=lambda x: int(x) if str(x).isdigit() else 999):
+        info = uso.get(k) or {}
+        num = int(k) + 1 if str(k).isdigit() else k
+        tipos = ", ".join(info.get("tipos") or ["apoio"])
+        vezes = info.get("vezes", 1)
+        partes.append(f"Pergunta {num}: {tipos} ({vezes}x)")
+    return True, " • ".join(partes)
+
 def montar_html_resumo(registro):
     respostas = registro.get("respostas") or {}
     reacoes = registro.get("reacoes") or {}
     obs_dict = respostas.get("observacoes") or {}
     data_br = formatar_data_br(registro.get("data_atividade", ""))
+    pediu_ajuda, texto_ajuda = resumir_uso_ajuda(registro)
 
     etapas_nomes = {
         "0": "Etapa 1 — Minha ideia",
@@ -1006,6 +1031,8 @@ def montar_html_resumo(registro):
         </div>
         """
 
+    status_ajuda_html = "Com apoio registrado" if pediu_ajuda else "Sem ajuda"
+
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -1058,6 +1085,11 @@ def montar_html_resumo(registro):
     </div>
 
     <div class="bloco">
+      <div class="rotulo">🧭 Apoio na escrita ({status_ajuda_html}):</div>
+      <div>{texto_ajuda}</div>
+    </div>
+
+    <div class="bloco">
       <div class="rotulo">😊 Como me senti em cada etapa:</div>
       <ul>{reacoes_html}</ul>
     </div>
@@ -1067,11 +1099,12 @@ def montar_html_resumo(registro):
 </body>
 </html>"""
 
-def exibir_resumo_bonito(registro):
+def exibir_resumo_bonito(registro, mostrar_registro_ajuda=True):
     respostas = registro.get("respostas") or {}
     reacoes = registro.get("reacoes") or {}
     obs_dict = respostas.get("observacoes") or {}
     data_br = formatar_data_br(registro.get("data_atividade", ""))
+    pediu_ajuda, texto_ajuda = resumir_uso_ajuda(registro)
 
     etapas_nomes = {
         "0": "1. Eu acho que...",
@@ -1138,6 +1171,15 @@ def exibir_resumo_bonito(registro):
         f'</div>',
         unsafe_allow_html=True
     )
+
+    if mostrar_registro_ajuda:
+        st.markdown(
+            f'<div class="ficha-bloco">'
+            f'<div class="ficha-rotulo">🧭 Apoio utilizado na escrita</div>'
+            f'<div class="ficha-valor">{"⚠️ " if pediu_ajuda else "✅ "}{texto_ajuda}</div>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
 
     st.markdown('<div class="ficha-bloco"><div class="ficha-rotulo">😊 Como me senti em cada etapa</div>', unsafe_allow_html=True)
     for k in ["0", "1", "2", "3"]:
@@ -1214,6 +1256,10 @@ def speak(text):
     border-radius:12px;padding:12px 16px;font-size:18px;font-weight:700;width:100%;cursor:pointer;">
     🔊 Ouvir enunciado</button>""", height=58)
 
+# Configurações pedagógicas controladas pelo professor na sessão
+modo_ajuda_ativo = st.session_state.get("modo_ajuda_professor", "Liberar respostas prontas e IA (estudo)")
+mostrar_ajuda_no_resumo = st.session_state.get("mostrar_ajuda_professor", True)
+
 # ---------- Cabeçalho ----------
 st.title("🔬 Cientista de Bolso")
 st.markdown("Toda pergunta pode virar uma descoberta!")
@@ -1224,6 +1270,13 @@ st.divider()
 modo = st.sidebar.radio("Acesso", ["👧 Área do aluno", "👩‍🏫 Área do professor"])
 
 if modo == "👧 Área do aluno":
+    if modo_ajuda_ativo == "Bloquear ajuda e IA (avaliação)":
+        st.caption("📝 Modo atual definido pelo professor: atividade sem ajuda extra (avaliação).")
+    elif modo_ajuda_ativo == "Liberar só respostas prontas":
+        st.caption("💡 Modo atual: respostas prontas liberadas (IA desativada).")
+    else:
+        st.caption("✨ Modo atual: estudo e recapitulação com respostas prontas e apoio de IA liberados.")
+
     st.subheader("📖 Como está a leitura?")
     nivel = st.radio("O professor escolhe o nível da criança:",
                      ["Ainda não leio", "Estou começando a ler", "Já leio bem"],
@@ -1277,6 +1330,7 @@ if modo == "👧 Área do aluno":
                 st.session_state.etapa = 0
                 st.session_state.respostas = {}
                 st.session_state.reacoes = {}
+                st.session_state.ajudas_usadas = {}
                 st.session_state.texto_pendente = None
                 st.session_state.foto_nome = None
                 st.session_state.foto_base64 = None
@@ -1292,6 +1346,7 @@ if modo == "👧 Área do aluno":
             st.session_state.etapa = 0
             st.session_state.respostas = {}
             st.session_state.reacoes = {}
+            st.session_state.ajudas_usadas = {}
             st.session_state.texto_pendente = None
             st.session_state.foto_nome = None
             st.session_state.foto_base64 = None
@@ -1338,7 +1393,10 @@ if modo == "👧 Área do aluno":
                 st.write(f"**{i}.** {passo}")
         elif etapa == 2:
             st.markdown("## 3. 👀 O que aconteceu?")
-            st.caption("Escreva sua resposta ou abra a ajuda embaixo da pergunta para escolher uma frase pronta.")
+            if modo_ajuda_ativo == "Bloquear ajuda e IA (avaliação)":
+                st.caption("Escreva com as suas palavras o que você observou na experiência.")
+            else:
+                st.caption("Escreva sua resposta ou abra a ajuda embaixo da pergunta conforme liberado pelo professor.")
 
             pendente = st.session_state.get("texto_pendente")
             if pendente:
@@ -1362,27 +1420,31 @@ if modo == "👧 Área do aluno":
                 )
                 observacoes_dict[pergunta] = valor
 
-                frases_pergunta = opcoes_lista[idx] if idx < len(opcoes_lista) else []
-                with st.expander(f"💡 Precisa de ajuda na pergunta {idx + 1}? Escolha uma resposta pronta"):
-                    for opt_i, frase_pronta in enumerate(frases_pergunta):
-                        if st.button(f"✅ {frase_pronta}", key=f"frase_{idx}_{opt_i}", use_container_width=True):
-                            st.session_state.texto_pendente = (idx, frase_pronta)
-                            st.rerun()
-
-                    if valor.strip():
-                        if st.button(f"✨ Organizar minha frase com IA (Pergunta {idx + 1})", key=f"melhorar_{idx}", use_container_width=True):
-                            with st.spinner("Organizando sua resposta..."):
-                                frase_ok, err_melhoria = melhorar_resposta_ia(pergunta, valor.strip(), dados["titulo"])
-                            if err_melhoria:
-                                st.warning(err_melhoria)
-                            else:
-                                st.session_state.texto_pendente = (idx, frase_ok)
+                if modo_ajuda_ativo != "Bloquear ajuda e IA (avaliação)":
+                    frases_pergunta = opcoes_lista[idx] if idx < len(opcoes_lista) else []
+                    with st.expander(f"💡 Precisa de ajuda na pergunta {idx + 1}?"):
+                        for opt_i, frase_pronta in enumerate(frases_pergunta):
+                            if st.button(f"✅ {frase_pronta}", key=f"frase_{idx}_{opt_i}", use_container_width=True):
+                                registrar_ajuda(idx, pergunta, "resposta pronta")
+                                st.session_state.texto_pendente = (idx, frase_pronta)
                                 st.rerun()
+
+                        if modo_ajuda_ativo == "Liberar respostas prontas e IA (estudo)" and valor.strip():
+                            if st.button(f"✨ Organizar minha frase com IA (Pergunta {idx + 1})", key=f"melhorar_{idx}", use_container_width=True):
+                                with st.spinner("Organizando sua resposta..."):
+                                    frase_ok, err_melhoria = melhorar_resposta_ia(pergunta, valor.strip(), dados["titulo"])
+                                if err_melhoria:
+                                    st.warning(err_melhoria)
+                                else:
+                                    registrar_ajuda(idx, pergunta, "IA")
+                                    st.session_state.texto_pendente = (idx, frase_ok)
+                                    st.rerun()
 
             respostas["observacoes"] = observacoes_dict
             respostas["observacao"] = "\n".join(
                 f"{perg}: {resp}" for perg, resp in observacoes_dict.items() if resp.strip()
             )
+            respostas["ajudas_usadas"] = dict(st.session_state.get("ajudas_usadas") or {})
 
             st.divider()
             foto = st.file_uploader("📷 Envie uma foto ou desenho do experimento",
@@ -1434,6 +1496,7 @@ if modo == "👧 Área do aluno":
                 if not st.session_state.get("aluno_nome", "").strip() or not st.session_state.get("aluno_turma", "").strip():
                     st.error("Precisamos do nome completo e da turma para enviar.")
                 else:
+                    respostas["ajudas_usadas"] = dict(st.session_state.get("ajudas_usadas") or {})
                     registro = {
                         "id": st.session_state.atividade_id,
                         "nome": st.session_state.aluno_nome.strip(),
@@ -1473,7 +1536,7 @@ if modo == "👧 Área do aluno":
             st.divider()
             st.title("🏅 Pequeno Cientista!")
             st.success("Sua investigação foi concluída e enviada junto com o que você escreveu e anexou.")
-            exibir_resumo_bonito(registro)
+            exibir_resumo_bonito(registro, mostrar_registro_ajuda=mostrar_ajuda_no_resumo)
             html_resumo = montar_html_resumo(registro)
             st.download_button(
                 "⬇️ Baixar atividade completa (com foto)",
@@ -1497,7 +1560,7 @@ if modo == "👧 Área do aluno":
 
 elif modo == "👩‍🏫 Área do professor":
     st.title("👩‍🏫 Painel do professor")
-    st.write("Acompanhe as atividades enviadas e identifique quem sinalizou que precisa de ajuda.")
+    st.write("Acompanhe as atividades enviadas, o uso de ajuda na escrita e quem precisa de apoio.")
     senha_configurada = st.secrets.get("SENHA_PROFESSOR", os.getenv("SENHA_PROFESSOR", ""))
     if not senha_configurada:
         st.warning("Configure SENHA_PROFESSOR nos Secrets do Streamlit antes de usar este painel com alunos.")
@@ -1507,6 +1570,27 @@ elif modo == "👩‍🏫 Área do professor":
         senha = st.text_input("Senha do professor", type="password")
         autenticado = senha == senha_configurada
     if autenticado:
+        with st.expander("⚙️ Controle de ajuda e avaliação para os alunos", expanded=True):
+            opcoes_modo_ajuda = [
+                "Liberar respostas prontas e IA (estudo)",
+                "Liberar só respostas prontas",
+                "Bloquear ajuda e IA (avaliação)"
+            ]
+            idx_atual = opcoes_modo_ajuda.index(modo_ajuda_ativo) if modo_ajuda_ativo in opcoes_modo_ajuda else 0
+            novo_modo_ajuda = st.radio(
+                "Como deve funcionar a ajuda na Etapa 3?",
+                opcoes_modo_ajuda,
+                index=idx_atual,
+                key="controle_modo_ajuda_radio"
+            )
+            novo_mostrar_ajuda = st.checkbox(
+                "Registrar e exibir na ficha quando o aluno usou ajuda",
+                value=mostrar_ajuda_no_resumo,
+                key="controle_mostrar_ajuda_check"
+            )
+            st.session_state.modo_ajuda_professor = novo_modo_ajuda
+            st.session_state.mostrar_ajuda_professor = novo_mostrar_ajuda
+
         if not supabase:
             st.warning("Modo de demonstração: sem Supabase, só aparecem registros desta sessão. Para acompanhar vários alunos em tempo real, configure o banco compartilhado.")
         registros = load_records()
@@ -1515,7 +1599,7 @@ elif modo == "👩‍🏫 Área do professor":
         else:
             filtro_rapido = st.radio(
                 "Visão rápida:",
-                ["Todos", "Precisam de ajuda", "Sem retorno enviado"],
+                ["Todos", "Precisam de ajuda", "Sem retorno enviado", "Usaram ajuda na escrita", "Sem ajuda na escrita"],
                 horizontal=True,
                 key="filtro_professor"
             )
@@ -1524,9 +1608,15 @@ elif modo == "👩‍🏫 Área do professor":
                 reacoes_r = r.get("reacoes") or {}
                 precisa_r = any("Preciso de ajuda" in str(v) for v in reacoes_r.values())
                 sem_retorno_r = not (r.get("feedback_professor") or "").strip() and not (r.get("missao_extra") or "").strip()
+                pediu_ajuda_r, _ = resumir_uso_ajuda(r)
+
                 if filtro_rapido == "Precisam de ajuda" and not precisa_r:
                     continue
                 if filtro_rapido == "Sem retorno enviado" and not sem_retorno_r:
+                    continue
+                if filtro_rapido == "Usaram ajuda na escrita" and not pediu_ajuda_r:
+                    continue
+                if filtro_rapido == "Sem ajuda na escrita" and pediu_ajuda_r:
                     continue
                 registros_filtrados.append(r)
 
@@ -1536,12 +1626,18 @@ elif modo == "👩‍🏫 Área do professor":
             for reg in registros_filtrados:
                 reacoes = reg.get("reacoes") or {}
                 precisa = any("Preciso de ajuda" in str(v) for v in reacoes.values())
+                pediu_ajuda_reg, texto_ajuda_reg = resumir_uso_ajuda(reg)
                 data_br = formatar_data_br(reg.get("data_atividade", ""))
-                titulo = f'{"🆘 " if precisa else ""}{reg.get("nome","Aluno")} — {reg.get("turma","")} — {data_br}'
+                sinal_ajuda = " • 💡 Usou ajuda" if pediu_ajuda_reg else " • ✍️ Sem ajuda"
+                titulo = f'{"🆘 " if precisa else ""}{reg.get("nome","Aluno")} — {reg.get("turma","")} — {data_br}{sinal_ajuda}'
                 with st.expander(titulo):
                     if precisa:
                         st.error("Este aluno marcou 'Preciso de ajuda' em pelo menos uma etapa.")
-                    exibir_resumo_bonito(reg)
+                    if pediu_ajuda_reg:
+                        st.info(f"🧭 Uso de ajuda: {texto_ajuda_reg}")
+                    else:
+                        st.success("✍️ Respostas enviadas sem uso de frase pronta ou IA.")
+                    exibir_resumo_bonito(reg, mostrar_registro_ajuda=True)
                     if reg.get("audio_presente") and st.session_state.get("atividade_id") == reg.get("id") and st.session_state.get("audio_bytes"):
                         st.audio(st.session_state.audio_bytes)
                     feedback = st.text_area("Enviar retorno em texto", value=reg.get("feedback_professor") or "", key=f"feedback_{reg.get('id')}")
