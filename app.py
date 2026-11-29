@@ -94,6 +94,21 @@ div[data-testid="stFileUploader"] {
     padding: 10px !important;
 }
 
+.hero-card {
+    background: linear-gradient(135deg, #F1F8F5 0%, #EBF4FF 100%);
+    border: 2px solid #111111;
+    border-radius: 18px;
+    padding: 24px;
+    margin-bottom: 20px;
+}
+.destaque-box {
+    background-color: #F8FAFC;
+    border: 2px solid #111111;
+    border-left: 6px solid #1B4332;
+    border-radius: 14px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+}
 .ficha-atividade {
     background-color: #FFFFFF;
     border: 2px solid #111111;
@@ -989,6 +1004,50 @@ def exibir_desenho(dados_dict):
     cenas = obter_cenas_tutorial(dados_dict)
     components.html(construir_player_tutorial(cenas, legenda), height=495)
 
+def exibir_pagina_inicial():
+    logo_svg = """
+    <svg viewBox="0 0 120 120" width="96" height="96" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" style="flex-shrink:0;">
+      <rect x="6" y="6" width="108" height="108" rx="24" fill="#1B4332" stroke="#111111" stroke-width="4"/>
+      <circle cx="60" cy="42" r="14" fill="#FFD54F"/>
+      <path d="M46,86 L74,86 L65,58 L55,58 Z" fill="#80DEEA" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="56" cy="76" r="3.5" fill="#FFFFFF"/>
+      <circle cx="65" cy="72" r="2.5" fill="#FFFFFF"/>
+    </svg>
+    """
+    st.markdown(
+        f'<div class="hero-card">'
+        f'<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">'
+        f'{logo_svg}'
+        f'<div>'
+        f'<div style="font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;color:#1B4332;">Plataforma livre e educativa de Ciências</div>'
+        f'<h2 style="margin:4px 0 6px 0;">🔬 Cientista de Bolso</h2>'
+        f'<p style="margin:0;font-size:20px;">Um espaço gratuito e aberto para crianças — como aluno ou quem quiser explorar — transformarem curiosidade em investigação científica.</p>'
+        f'</div>'
+        f'</div>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown("### 🌟 O que você encontra aqui")
+    st.markdown(
+        '<div class="destaque-box">'
+        '<strong>1. Investigação passo a passo:</strong> comece com uma ideia (hipótese), veja o tutorial visual em etapas, observe o que acontece e registre sua descoberta.<br>'
+        '<strong>2. Apoio acessível:</strong> leitura em voz alta, opções de apoio para a escrita (quando liberadas pelo professor), registro por foto e gravação de áudio.<br>'
+        '<strong>3. Espaço individual e painel do professor:</strong> cada aluno usa o seu PIN pessoal para abrir apenas suas atividades e retornos, enquanto o professor organiza turmas, perguntas e devolutivas.'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    c_ini1, c_ini2 = st.columns(2)
+    with c_ini1:
+        if st.button("👧 Ir para a Área do aluno", key="btn_ir_aluno_home", use_container_width=True):
+            st.session_state.modo_nav = "👧 Área do aluno"
+            st.rerun()
+    with c_ini2:
+        if st.button("👩‍🏫 Ir para a Área do professor", key="btn_ir_prof_home", use_container_width=True):
+            st.session_state.modo_nav = "👩‍🏫 Área do professor"
+            st.rerun()
+
 def registrar_ajuda(idx_pergunta, pergunta_texto, tipo_ajuda):
     """Guarda na sessão quais perguntas receberam apoio (frase pronta ou IA)."""
     uso = st.session_state.setdefault("ajudas_usadas", {})
@@ -1408,24 +1467,36 @@ for p_id, p_dados in perguntas_professor.items():
     if isinstance(p_dados, dict) and p_dados.get("titulo"):
         catalogo_investigacoes[p_id] = p_dados
 
-# ---------- Cabeçalho ----------
-st.title("🔬 Cientista de Bolso")
-st.markdown("Toda pergunta pode virar uma descoberta!")
-st.markdown("Aqui, vamos observar, pensar e investigar uma coisa de cada vez.")
-st.divider()
+# ---------- Navegação na barra lateral ----------
+opcoes_acesso = ["🏠 Início", "👧 Área do aluno", "👩‍🏫 Área do professor"]
+if "modo_nav" not in st.session_state or st.session_state.modo_nav not in opcoes_acesso:
+    st.session_state.modo_nav = "🏠 Início"
 
-# ---------- Navegação e Identificação na barra lateral ----------
-modo = st.sidebar.radio("Acesso", ["👧 Área do aluno", "👩‍🏫 Área do professor"])
+modo = st.sidebar.radio("Acesso", opcoes_acesso, key="modo_nav")
+
+nome = ""
+turma = ""
+pin_aluno = ""
+data_atividade = date.today()
 
 if modo == "👧 Área do aluno":
     st.sidebar.divider()
     st.sidebar.subheader("🧒 Identificação do aluno")
     nome = st.sidebar.text_input("Nome completo *", key="aluno_nome")
     turma = st.sidebar.text_input("Turma *", key="aluno_turma")
-    pin_aluno = st.sidebar.text_input("Meu PIN / código pessoal (opcional)", type="password", key="aluno_pin")
+    pin_aluno = st.sidebar.text_input("Meu PIN / código pessoal *", type="password", key="aluno_pin",
+                                      help="Crie ou digite o seu código pessoal para abrir apenas as suas atividades.")
     data_atividade = st.sidebar.date_input("Data", value=date.today(), key="data_atividade")
 
-if modo == "👧 Área do aluno":
+# ---------- Cabeçalho ----------
+st.title("🔬 Cientista de Bolso")
+st.markdown("Toda pergunta pode virar uma descoberta!")
+st.divider()
+
+if modo == "🏠 Início":
+    exibir_pagina_inicial()
+
+elif modo == "👧 Área do aluno":
     if modo_ajuda_ativo == "Bloquear ajuda e IA (avaliação)":
         st.caption("📝 Modo atual definido pelo professor: atividade sem ajuda extra (avaliação).")
     elif modo_ajuda_ativo == "Liberar só respostas prontas":
@@ -1446,8 +1517,8 @@ if modo == "👧 Área do aluno":
                          ["Ainda não leio", "Estou começando a ler", "Já leio bem"],
                          key="nivel_leitura")
 
-        if not nome.strip() or not turma.strip():
-            st.info("👈 Preencha seu **Nome completo** e sua **Turma** na barra lateral antes de começar.")
+        if not nome.strip() or not turma.strip() or not pin_aluno.strip():
+            st.info("👈 Preencha seu **Nome completo**, sua **Turma** e o seu **PIN / código pessoal** na barra lateral antes de começar.")
 
         st.subheader("🔎 O que você quer descobrir?")
         opcoes = {dados_item["titulo"]: chave_item for chave_item, dados_item in catalogo_investigacoes.items()}
@@ -1470,8 +1541,8 @@ if modo == "👧 Área do aluno":
             texto_pergunta = escolha if escolha != "Escolha uma pergunta..." else ""
 
         if st.button("🔬 COMEÇAR A INVESTIGAR", use_container_width=True):
-            if not nome.strip() or not turma.strip():
-                st.error("Preencha seu nome completo e sua turma na barra lateral antes de começar.")
+            if not nome.strip() or not turma.strip() or not pin_aluno.strip():
+                st.error("Preencha seu nome completo, sua turma e o seu PIN pessoal na barra lateral antes de começar.")
             elif not texto_pergunta:
                 st.warning("Escolha ou escreva uma pergunta primeiro.")
             elif chave == "ia":
@@ -1647,44 +1718,58 @@ if modo == "👧 Área do aluno":
             if etapa == 3:
                 st.divider()
                 if st.button("🏁 CONCLUIR E ENVIAR RESPOSTAS", use_container_width=True, type="primary"):
-                    if not st.session_state.get("aluno_nome", "").strip() or not st.session_state.get("aluno_turma", "").strip():
-                        st.error("Precisamos do nome completo e da turma na barra lateral para enviar.")
+                    nome_ok = st.session_state.get("aluno_nome", "").strip()
+                    turma_ok = st.session_state.get("aluno_turma", "").strip()
+                    pin_ok = (st.session_state.get("aluno_pin") or "").strip()
+                    if not nome_ok or not turma_ok or not pin_ok:
+                        st.error("Precisamos do nome completo, da turma e do seu PIN pessoal na barra lateral para enviar.")
                     else:
-                        pin_limpo = (st.session_state.get("aluno_pin") or "").strip()
-                        respostas["ajudas_usadas"] = dict(st.session_state.get("ajudas_usadas") or {})
-                        if pin_limpo:
-                            respostas["pin_aluno"] = pin_limpo
-                        audio_b64_final = st.session_state.get("audio_base64")
-                        if not audio_b64_final and st.session_state.get("audio_bytes"):
-                            audio_b64_final = base64.b64encode(st.session_state.get("audio_bytes")).decode("ascii")
-                        registro = {
-                            "id": st.session_state.atividade_id,
-                            "nome": st.session_state.aluno_nome.strip(),
-                            "turma": st.session_state.aluno_turma.strip(),
-                            "data_atividade": str(st.session_state.data_atividade),
-                            "investigacao": st.session_state.investigacao,
-                            "titulo": dados["titulo"],
-                            "nivel_leitura": nivel,
-                            "respostas": respostas,
-                            "reacoes": reacoes,
-                            "foto_nome": st.session_state.get("foto_nome"),
-                            "foto_mime": st.session_state.get("foto_mime"),
-                            "foto_base64": st.session_state.get("foto_base64"),
-                            "audio_presente": bool(audio_b64_final or st.session_state.get("audio_bytes")),
-                            "audio_mime": st.session_state.get("audio_mime") or "audio/wav",
-                            "audio_base64": audio_b64_final,
-                            "status": "Concluída",
-                            "etapa_atual": 4,
-                            "iniciada_em": st.session_state.get("iniciada_em"),
-                            "atualizado_em": datetime.now().isoformat(timespec="seconds"),
-                            "feedback_professor": "",
-                            "missao_extra": ""
+                        chave_envio = normalizar_chave_aluno(nome_ok, turma_ok)
+                        regs_anteriores = [
+                            r for r in load_records()
+                            if normalizar_chave_aluno(r.get("nome"), r.get("turma")) == chave_envio
+                        ]
+                        pines_anteriores = {
+                            str(((r.get("respostas") or {}).get("pin_aluno") or "")).strip()
+                            for r in regs_anteriores
+                            if str(((r.get("respostas") or {}).get("pin_aluno") or "")).strip()
                         }
-                        if save_submission(registro):
-                            st.session_state.registro_final = registro
-                            st.session_state.concluida = True
-                            st.success("Atividade enviada com suas respostas, foto e áudio! Parabéns, Pequeno Cientista!")
-                            st.balloons()
+                        if pines_anteriores and pin_ok not in pines_anteriores:
+                            st.error("Este PIN não confere com o PIN já usado anteriormente para este nome e turma.")
+                        else:
+                            respostas["ajudas_usadas"] = dict(st.session_state.get("ajudas_usadas") or {})
+                            respostas["pin_aluno"] = pin_ok
+                            audio_b64_final = st.session_state.get("audio_base64")
+                            if not audio_b64_final and st.session_state.get("audio_bytes"):
+                                audio_b64_final = base64.b64encode(st.session_state.get("audio_bytes")).decode("ascii")
+                            registro = {
+                                "id": st.session_state.atividade_id,
+                                "nome": nome_ok,
+                                "turma": turma_ok,
+                                "data_atividade": str(st.session_state.data_atividade),
+                                "investigacao": st.session_state.investigacao,
+                                "titulo": dados["titulo"],
+                                "nivel_leitura": nivel,
+                                "respostas": respostas,
+                                "reacoes": reacoes,
+                                "foto_nome": st.session_state.get("foto_nome"),
+                                "foto_mime": st.session_state.get("foto_mime"),
+                                "foto_base64": st.session_state.get("foto_base64"),
+                                "audio_presente": bool(audio_b64_final or st.session_state.get("audio_bytes")),
+                                "audio_mime": st.session_state.get("audio_mime") or "audio/wav",
+                                "audio_base64": audio_b64_final,
+                                "status": "Concluída",
+                                "etapa_atual": 4,
+                                "iniciada_em": st.session_state.get("iniciada_em"),
+                                "atualizado_em": datetime.now().isoformat(timespec="seconds"),
+                                "feedback_professor": "",
+                                "missao_extra": ""
+                            }
+                            if save_submission(registro):
+                                st.session_state.registro_final = registro
+                                st.session_state.concluida = True
+                                st.success("Atividade enviada com suas respostas, foto e áudio! Parabéns, Pequeno Cientista!")
+                                st.balloons()
 
             if st.session_state.get("concluida") and st.session_state.get("registro_final"):
                 registro = dict(st.session_state.registro_final)
@@ -1725,67 +1810,78 @@ if modo == "👧 Área do aluno":
 
     elif aba_aluno == "📂 Minhas atividades e retornos":
         st.subheader("📂 Minhas atividades, provas e retornos")
-        st.write("Aqui você encontra o que já enviou, sua autoavaliação e o retorno do professor.")
+        st.write("Digite seu nome, turma e seu PIN pessoal na barra lateral e clique no botão abaixo para abrir apenas as suas atividades.")
 
-        if not nome.strip() or not turma.strip():
-            st.info("👈 Preencha seu **Nome completo** e sua **Turma** na barra lateral para ver suas atividades e retornos.")
+        if not nome.strip() or not turma.strip() or not pin_aluno.strip():
+            st.info("👈 Preencha seu **Nome completo**, sua **Turma** e seu **PIN / código pessoal** na barra lateral para abrir.")
         else:
-            chave_atual = normalizar_chave_aluno(nome, turma)
-            todos_regs = load_records()
-            meus_regs = [
-                r for r in todos_regs
-                if normalizar_chave_aluno(r.get("nome"), r.get("turma")) == chave_atual
-            ]
+            if st.button("🔓 Abrir minhas atividades", key="btn_abrir_minhas_atividades", use_container_width=True):
+                st.session_state["historico_aluno_desbloqueado_chave"] = (
+                    f"{normalizar_chave_aluno(nome, turma)}:::{pin_aluno.strip()}"
+                )
 
-            pin_digitado = (pin_aluno or "").strip()
-            pines_salvos = {
-                str(((r.get("respostas") or {}).get("pin_aluno") or "")).strip()
-                for r in meus_regs
-                if str(((r.get("respostas") or {}).get("pin_aluno") or "")).strip()
-            }
-
-            if pines_salvos and pin_digitado not in pines_salvos:
-                st.warning("🔒 Este aluno cadastrou um PIN pessoal. Digite seu **PIN / código pessoal** na barra lateral para abrir suas atividades.")
-            elif not meus_regs:
-                st.info("Nenhuma atividade ou prova encontrada ainda para este nome e turma.")
+            chave_esperada = f"{normalizar_chave_aluno(nome, turma)}:::{pin_aluno.strip()}"
+            if st.session_state.get("historico_aluno_desbloqueado_chave") != chave_esperada:
+                st.warning("🔒 Clique em **Abrir minhas atividades** com o seu PIN pessoal para consultar suas provas, atividades e retornos.")
             else:
-                st.success(f"Encontramos **{len(meus_regs)}** registro(s) de **{nome.strip()}** (Turma **{turma.strip()}**).")
+                chave_atual = normalizar_chave_aluno(nome, turma)
+                todos_regs = load_records()
+                regs_aluno = [
+                    r for r in todos_regs
+                    if normalizar_chave_aluno(r.get("nome"), r.get("turma")) == chave_atual
+                ]
+                meus_regs = [
+                    r for r in regs_aluno
+                    if str(((r.get("respostas") or {}).get("pin_aluno") or "")).strip() == pin_aluno.strip()
+                ]
 
-                rotulos_meus = []
-                mapa_meus = {}
-                for idx_m, reg_m in enumerate(meus_regs):
-                    data_m = formatar_data_br(reg_m.get("data_atividade", ""))
-                    titulo_m = reg_m.get("titulo") or "Investigação"
-                    tem_retorno = bool((reg_m.get("feedback_professor") or "").strip() or (reg_m.get("missao_extra") or "").strip())
-                    sinal_ret = "💬 Com retorno" if tem_retorno else "⏳ Aguardando retorno"
-                    rot_m = f"{data_m} • {titulo_m} ({sinal_ret}) [{idx_m + 1}]"
-                    rotulos_meus.append(rot_m)
-                    mapa_meus[rot_m] = reg_m
-
-                escolha_meu = st.selectbox("Escolha uma atividade ou prova para abrir:", rotulos_meus, key="meu_historico_select")
-                reg_aberto = mapa_meus.get(escolha_meu)
-
-                if reg_aberto:
-                    respostas_m = reg_aberto.get("respostas") or {}
-                    st.markdown(f"**⭐ Sua autoavaliação:** {respostas_m.get('autoavaliacao') or 'Não informada'}")
-                    if (reg_aberto.get("feedback_professor") or "").strip():
-                        st.info("💬 **Retorno do professor:** " + reg_aberto["feedback_professor"])
-                    else:
-                        st.caption("💬 Ainda não há comentário do professor neste envio.")
-                    if (reg_aberto.get("missao_extra") or "").strip():
-                        st.success("🚀 **Missão extra do professor:** " + reg_aberto["missao_extra"])
-
-                    exibir_resumo_bonito(reg_aberto, mostrar_registro_ajuda=mostrar_ajuda_no_resumo)
-
-                    html_meu = montar_html_resumo(reg_aberto)
-                    st.download_button(
-                        "⬇️ Baixar esta atividade / prova (HTML)",
-                        data=html_meu.encode("utf-8"),
-                        file_name=f"minha_atividade_{idx_m + 1}.html",
-                        mime="text/html",
-                        key=f"baixar_meu_{reg_aberto.get('id')}",
-                        use_container_width=True
+                if not meus_regs:
+                    st.error("Não encontramos atividades suas com esse nome, turma e PIN.")
+                else:
+                    com_retorno = sum(
+                        1 for r in meus_regs
+                        if (r.get("feedback_professor") or "").strip() or (r.get("missao_extra") or "").strip()
                     )
+                    st.success(
+                        f"Acesso liberado para **{nome.strip()}** (Turma **{turma.strip()}**): "
+                        f"**{len(meus_regs)}** atividade(s)/prova(s) • **{com_retorno}** com retorno do professor."
+                    )
+
+                    rotulos_meus = []
+                    mapa_meus = {}
+                    for idx_m, reg_m in enumerate(meus_regs):
+                        data_m = formatar_data_br(reg_m.get("data_atividade", ""))
+                        titulo_m = reg_m.get("titulo") or "Investigação"
+                        tem_retorno = bool((reg_m.get("feedback_professor") or "").strip() or (reg_m.get("missao_extra") or "").strip())
+                        sinal_ret = "💬 Com retorno" if tem_retorno else "⏳ Aguardando retorno"
+                        rot_m = f"{data_m} • {titulo_m} ({sinal_ret}) [{idx_m + 1}]"
+                        rotulos_meus.append(rot_m)
+                        mapa_meus[rot_m] = reg_m
+
+                    escolha_meu = st.selectbox("Escolha uma atividade ou prova para abrir:", rotulos_meus, key="meu_historico_select")
+                    reg_aberto = mapa_meus.get(escolha_meu)
+
+                    if reg_aberto:
+                        respostas_m = reg_aberto.get("respostas") or {}
+                        st.markdown(f"**⭐ Sua autoavaliação:** {respostas_m.get('autoavaliacao') or 'Não informada'}")
+                        if (reg_aberto.get("feedback_professor") or "").strip():
+                            st.info("💬 **Retorno do professor:** " + reg_aberto["feedback_professor"])
+                        else:
+                            st.caption("💬 Ainda não há comentário do professor neste envio.")
+                        if (reg_aberto.get("missao_extra") or "").strip():
+                            st.success("🚀 **Missão extra do professor:** " + reg_aberto["missao_extra"])
+
+                        exibir_resumo_bonito(reg_aberto, mostrar_registro_ajuda=mostrar_ajuda_no_resumo)
+
+                        html_meu = montar_html_resumo(reg_aberto)
+                        st.download_button(
+                            "⬇️ Baixar esta atividade / prova (HTML)",
+                            data=html_meu.encode("utf-8"),
+                            file_name=f"minha_atividade_{reg_aberto.get('id', 'registro')}.html",
+                            mime="text/html",
+                            key=f"baixar_meu_{reg_aberto.get('id')}",
+                            use_container_width=True
+                        )
 
 elif modo == "👩‍🏫 Área do professor":
     st.title("👩‍🏫 Painel do professor")
