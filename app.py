@@ -214,7 +214,13 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
 }}
 """
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    modelos_para_tentar = [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-2.0-flash"
+    ]
+
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -223,15 +229,39 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
         }
     }
 
+    ultimo_erro = ""
+    body = None
+
+    for modelo in modelos_para_tentar:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={api_key}"
+        try:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as err:
+            detalhe = ""
+            try:
+                detalhe = err.read().decode("utf-8")
+            except Exception:
+                pass
+            ultimo_erro = f"HTTP {err.code} ({modelo}): {detalhe}"
+            if err.code == 404:
+                continue
+            return None, f"Erro ao consultar o Gemini: {ultimo_erro}"
+        except Exception as exc:
+            ultimo_erro = str(exc)
+            break
+
+    if not body:
+        return None, f"Não foi possível conectar ao Gemini. Detalhe: {ultimo_erro}"
+
     try:
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
         texto_resposta = body["candidates"][0]["content"]["parts"][0]["text"].strip()
         if texto_resposta.startswith("```"):
             texto_resposta = texto_resposta.strip("`")
@@ -248,10 +278,8 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
                 return None, "A Inteligência Artificial retornou um formato incompleto. Tente novamente."
         dados_gerados.setdefault("video", "")
         return dados_gerados, None
-    except urllib.error.HTTPError as err:
-        return None, f"Erro ao consultar o Gemini (HTTP {err.code}). Verifique sua chave GEMINI_API_KEY."
     except Exception as exc:
-        return None, f"Não foi possível gerar a investigação agora: {exc}"
+        return None, f"Não foi possível interpretar a resposta da Inteligência Artificial: {exc}"
 
 def get_supabase():
     """Conecta se os segredos do Supabase estiverem configurados."""
