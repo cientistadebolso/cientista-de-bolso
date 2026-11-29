@@ -13,7 +13,7 @@ from io import BytesIO
 # =========================================================
 # CIENTISTA DE BOLSO — versão ampliada
 # Banco compartilhado opcional: Supabase
-# IA opcional para perguntas livres: Google Gemini API
+# IA opcional para perguntas livres e apoio: Google Gemini API
 # =========================================================
 
 st.set_page_config(page_title="Cientista de Bolso", page_icon="🔬", layout="centered")
@@ -54,14 +54,15 @@ p, label, li, .stMarkdown {
 
 /* Botões grandes, escuros e fáceis de tocar no celular */
 .stButton>button {
-    min-height: 60px !important;
+    min-height: 58px !important;
     border-radius: 14px !important;
-    font-size: 22px !important;
+    font-size: 20px !important;
     font-weight: 700 !important;
-    border: 3px solid #000000 !important;
+    border: 2px solid #000000 !important;
     background-color: #F0F4F8 !important;
     color: #000000 !important;
-    padding: 12px 20px !important;
+    padding: 12px 18px !important;
+    text-align: left !important;
 }
 .stButton>button:hover {
     background-color: #D9E2EC !important;
@@ -98,18 +99,6 @@ div[data-testid="stFileUploader"] {
     border-radius: 12px !important;
     padding: 10px !important;
 }
-
-/* Caixas de palavras de apoio */
-.small-help {
-    background-color: #F0F4F8 !important;
-    color: #000000 !important;
-    border: 2px solid #111111 !important;
-    font-size: 21px !important;
-    font-weight: 600 !important;
-    padding: 14px 18px !important;
-    border-radius: 14px !important;
-    margin: 8px 0 !important;
-}
 </style>
 """, unsafe_allow_html=True)
 
@@ -117,13 +106,24 @@ div[data-testid="stFileUploader"] {
 investigacoes = {
     "pao": {
         "titulo": "Por que o pão cresce?", "emoji": "🍞",
-        "imagem": "",
+        "imagem": "imagens/pao.jpg",
         "legenda_imagem": "Desenho ilustrativo da experiência do fermento",
         "hipoteses": ["O fermento produz um gás.", "A farinha aumenta de tamanho.", "O pão cresce sozinho."],
         "materiais": ["Um copo transparente.", "Água morna, nunca quente.", "Fermento biológico seco.", "Um pouco de açúcar.", "Uma colher."],
         "passos": ["Coloque um pouco de água morna no copo.", "Acrescente uma pequena quantidade de fermento.", "Coloque uma pitada de açúcar.", "Misture devagar.", "Observe o que acontece durante alguns minutos."],
         "sensoriais": ["BARULHO: pode haver um pequeno som de bolhas.", "ÁGUA: pode molhar a colher e as mãos.", "CHEIRO: o fermento pode ter um cheiro próprio.", "TEXTURA: a mistura pode ficar um pouco grudenta.", "VISUAL: podem aparecer bolhas e espuma."],
-        "observacoes": ["Apareceram bolhas?", "A mistura mudou de tamanho?", "Apareceu espuma?", "O que você observou?"],
+        "observacoes": [
+            "Apareceram bolhas?",
+            "A mistura mudou de tamanho?",
+            "Apareceu espuma?",
+            "O que você observou?"
+        ],
+        "opcoes_observacoes": [
+            ["Sim, apareceram várias bolhas subindo no copo.", "Apareceram poucas bolhas bem pequenas.", "Não apareceram bolhas na mistura."],
+            ["Sim, a mistura subiu e ficou maior no copo.", "A mistura mudou só um pouco de tamanho.", "Não, a mistura continuou do mesmo tamanho."],
+            ["Sim, formou uma camada de espuma em cima.", "Formou só um pouquinho de espuma.", "Não apareceu espuma."],
+            ["Observei que o fermento com água morna e açúcar formou bolhas e espuma.", "Observei que a mistura foi crescendo devagar no copo.", "Observei pouca mudança durante o tempo do teste."]
+        ],
         "explicacao": "O fermento biológico tem seres vivos muito pequenos chamados leveduras. Eles usam o açúcar e produzem um gás chamado gás carbônico. Na massa do pão, esse gás fica preso em pequenos espaços e faz a massa aumentar de tamanho. No forno, o pão assa.",
         "curta": "O fermento tem seres vivos muito pequenos. Eles produzem um gás. Esse gás forma bolhas na massa e faz o pão crescer.",
         "cuidado": "Faça a experiência com um adulto. Não beba a mistura. Não use água quente. A experiência demonstra a ação do fermento, mas não substitui o preparo do pão.",
@@ -131,13 +131,24 @@ investigacoes = {
     },
     "poca": {
         "titulo": "Para onde vai a água da poça?", "emoji": "💧",
-        "imagem": "",
+        "imagem": "imagens/poca.jpg",
         "legenda_imagem": "Desenho ilustrativo da água no sol e na sombra",
         "hipoteses": ["A água vira vapor e vai para o ar.", "A água entra no chão.", "A água desaparece completamente."],
         "materiais": ["Dois pratos iguais.", "Um pouco de água.", "Um local com sol.", "Um local com sombra."],
         "passos": ["Coloque a mesma quantidade de água nos dois pratos.", "Deixe um prato em um local com sol.", "Deixe o outro em um local com sombra.", "Observe os pratos depois de algum tempo.", "Compare a quantidade de água."],
         "sensoriais": ["BARULHO: não é esperada uma mudança de som.", "ÁGUA: pode molhar as mãos.", "CHEIRO: não é esperado cheiro diferente.", "TEXTURA: a água é líquida e pode molhar a pele.", "TEMPERATURA: o prato no sol pode ficar quente."],
-        "observacoes": ["Qual prato perdeu mais água?", "A quantidade de água mudou?", "O sol fez diferença?", "O que você observou?"],
+        "observacoes": [
+            "Qual prato perdeu mais água?",
+            "A quantidade de água mudou?",
+            "O sol fez diferença?",
+            "O que você observou?"
+        ],
+        "opcoes_observacoes": [
+            ["O prato que ficou no sol perdeu mais água.", "Os dois pratos perderam a mesma quantidade.", "Nenhum prato perdeu água."],
+            ["Sim, diminuiu a quantidade de água no prato.", "Mudou bem pouco.", "Não mudou nada."],
+            ["Sim, o calor do sol fez a água secar mais rápido.", "Fez pouca diferença.", "Não fez diferença."],
+            ["Observei que a água do prato no sol evaporou mais rápido do que na sombra.", "Observei que a água foi diminuindo aos poucos com o calor.", "Observei que os dois pratos continuaram parecidos."]
+        ],
         "explicacao": "O calor ajuda a água líquida a passar para o estado gasoso. Esse processo se chama evaporação. A água continua existindo, mas fica misturada ao ar como vapor de água. O sol pode acelerar a evaporação.",
         "curta": "O calor faz parte da água passar para o ar em forma de vapor. Esse processo se chama evaporação. A água não desapareceu.",
         "cuidado": "Faça a experiência com um adulto. Não deixe os pratos em locais de passagem. Não olhe diretamente para o sol. Não use água quente.",
@@ -145,13 +156,24 @@ investigacoes = {
     },
     "coracao": {
         "titulo": "Por que o coração acelera quando corremos?", "emoji": "❤️",
-        "imagem": "",
+        "imagem": "imagens/coracao.jpg",
         "legenda_imagem": "Desenho ilustrativo do movimento e batimentos",
         "hipoteses": ["O coração bate mais rápido para levar sangue pelo corpo.", "O coração fica cansado e para de funcionar.", "O coração bate mais rápido porque fazemos barulho."],
         "materiais": ["Um relógio ou cronômetro.", "Um local seguro para ficar em pé.", "A ajuda de um adulto."],
         "passos": ["Sente-se e descanse por alguns minutos.", "Com ajuda de um adulto, perceba os batimentos no pulso.", "Conte os batimentos durante 30 segundos, se conseguir.", "Marche devagar no mesmo lugar por 30 segundos.", "Pare, descanse e perceba novamente os batimentos."],
         "sensoriais": ["BARULHO: não é esperado barulho especial.", "MOVIMENTO: você vai movimentar as pernas.", "SUOR: o corpo pode ficar um pouco suado.", "TEMPERATURA: o corpo pode ficar mais quente.", "TOQUE: pode ser necessário tocar o pulso."],
-        "observacoes": ["O coração bateu mais rápido depois do movimento?", "Sua respiração mudou?", "O que aconteceu depois do descanso?", "O que você observou?"],
+        "observacoes": [
+            "O coração bateu mais rápido depois do movimento?",
+            "Sua respiração mudou?",
+            "O que aconteceu depois do descanso?",
+            "O que você observou?"
+        ],
+        "opcoes_observacoes": [
+            ["Sim, o coração bateu bem mais rápido depois de marchar.", "Bateu só um pouco mais rápido.", "Continuou no mesmo ritmo."],
+            ["Sim, minha respiração ficou mais rápida e forte.", "Mudou só um pouquinho.", "Não percebi mudança na respiração."],
+            ["Depois de descansar, o coração voltou a bater mais devagar.", "Demorou um pouco, mas foi acalmando.", "Continuou batendo rápido."],
+            ["Observei que ao movimentar o corpo o coração e a respiração aceleraram.", "Observei que descansar ajuda o coração a voltar ao ritmo normal.", "Observei pouca mudança durante o exercício."]
+        ],
         "explicacao": "Quando fazemos atividade física, os músculos precisam de mais oxigênio e nutrientes. O coração bombeia o sangue mais rapidamente para ajudar a levar essas substâncias pelo corpo. Depois do descanso, os batimentos costumam diminuir novamente.",
         "curta": "Quando corremos, os músculos precisam de mais oxigênio. O coração bate mais rápido para ajudar a levar sangue aos músculos.",
         "cuidado": "Esta atividade é opcional. Não é necessário correr. Faça apenas movimentos confortáveis, com supervisão de um adulto. Pare se sentir dor, tontura, falta de ar fora do habitual ou desconforto. Não force a contagem dos batimentos.",
@@ -165,63 +187,11 @@ def get_gemini_key():
     except Exception:
         return os.getenv("GEMINI_API_KEY", "").strip()
 
-def gerar_investigacao_ia(pergunta_usuario):
-    """Gera automaticamente uma investigação completa + desenho vetorial SVG usando a API do Gemini."""
+def chamar_gemini_json(prompt, temperatura=0.4):
+    """Chama a API do Gemini tentando os modelos disponíveis e devolve JSON."""
     api_key = get_gemini_key()
     if not api_key:
-        return None, "Configure GEMINI_API_KEY nos Secrets do Streamlit para liberar perguntas livres com Inteligência Artificial."
-
-    prompt = f"""
-Você é um professor de Ciências para crianças e educação inclusiva.
-Crie uma investigação científica simples, segura e acessível para responder à seguinte pergunta de uma criança:
-"{pergunta_usuario}"
-
-Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, seguindo exatamente esta estrutura:
-{{
-  "titulo": "Pergunta formatada de forma clara e curta",
-  "emoji": "1 emoji adequado ao tema",
-  "imagem": "",
-  "legenda_imagem": "Desenho ilustrativo da experiência",
-  "svg_desenho": "<svg viewBox=\\"0 0 600 280\\" xmlns=\\"http://www.w3.org/2000/svg\\">...</svg>",
-  "hipoteses": [
-    "Hipótese 1 correta em linguagem simples para criança",
-    "Hipótese 2 plausível mas incorreta em linguagem simples",
-    "Hipótese 3 alternativa simples"
-  ],
-  "materiais": [
-    "Material caseiro seguro 1",
-    "Material caseiro seguro 2",
-    "Material caseiro seguro 3"
-  ],
-  "passos": [
-    "Passo 1 curto e claro",
-    "Passo 2 curto e claro",
-    "Passo 3 curto e claro",
-    "Passo 4 curto e claro"
-  ],
-  "sensoriais": [
-    "BARULHO: ...",
-    "ÁGUA/TOQUE: ...",
-    "CHEIRO: ...",
-    "VISUAL: ..."
-  ],
-  "observacoes": [
-    "Pergunta de observação 1?",
-    "Pergunta de observação 2?",
-    "Pergunta de observação 3?",
-    "O que você observou?"
-  ],
-  "explicacao": "Explicação científica clara, correta e acessível em 3 a 4 frases curtas.",
-  "curta": "Explicação bem curtinha em 2 a 3 frases muito simples para quem ainda não lê.",
-  "cuidado": "Aviso de segurança claro recomendando supervisão de um adulto e sem uso de fogo, produtos tóxicos ou objetos cortantes.",
-  "apoio": ["palavra1", "palavra2", "palavra3", "palavra4", "palavra5"]
-}}
-
-Regras para svg_desenho:
-- Crie um desenho infantil limpo, colorido e fácil de entender com formas geométricas (circle, rect, ellipse, polygon, path, line).
-- NÃO coloque elementos <text> ou palavras dentro do SVG.
-- Use cores claras e contrastantes sobre um fundo suave.
-"""
+        return None, "Configure GEMINI_API_KEY nos Secrets do Streamlit para ativar a Inteligência Artificial."
 
     modelos_para_tentar = [
         "gemini-2.5-flash",
@@ -233,7 +203,7 @@ Regras para svg_desenho:
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": 0.4,
+            "temperature": temperatura,
             "responseMimeType": "application/json"
         }
     }
@@ -276,21 +246,108 @@ Regras para svg_desenho:
             texto_resposta = texto_resposta.strip("`")
             if texto_resposta.startswith("json"):
                 texto_resposta = texto_resposta[4:].strip()
-        dados_gerados = json.loads(texto_resposta)
-
-        campos_obrigatorios = [
-            "titulo", "emoji", "hipoteses", "materiais", "passos",
-            "sensoriais", "observacoes", "explicacao", "curta", "cuidado", "apoio"
-        ]
-        for campo in campos_obrigatorios:
-            if campo not in dados_gerados or not dados_gerados[campo]:
-                return None, "A Inteligência Artificial retornou um formato incompleto. Tente novamente."
-        dados_gerados.setdefault("imagem", "")
-        dados_gerados.setdefault("legenda_imagem", "Desenho ilustrativo da experiência")
-        dados_gerados.setdefault("svg_desenho", "")
-        return dados_gerados, None
+        return json.loads(texto_resposta), None
     except Exception as exc:
         return None, f"Não foi possível interpretar a resposta da Inteligência Artificial: {exc}"
+
+def gerar_investigacao_ia(pergunta_usuario):
+    """Gera automaticamente uma investigação completa + alternativas de resposta + desenho SVG."""
+    prompt = f"""
+Você é um professor de Ciências para crianças e educação inclusiva.
+Crie uma investigação científica simples, segura e acessível para responder à seguinte pergunta de uma criança:
+"{pergunta_usuario}"
+
+Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, seguindo exatamente esta estrutura:
+{{
+  "titulo": "Pergunta formatada de forma clara e curta",
+  "emoji": "1 emoji adequado ao tema",
+  "imagem": "",
+  "legenda_imagem": "Desenho ilustrativo da experiência",
+  "svg_desenho": "<svg viewBox=\\"0 0 600 280\\" xmlns=\\"[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)\\">...</svg>",
+  "hipoteses": [
+    "Hipótese 1 correta em linguagem simples para criança",
+    "Hipótese 2 plausível mas incorreta em linguagem simples",
+    "Hipótese 3 alternativa simples"
+  ],
+  "materiais": [
+    "Material caseiro seguro 1",
+    "Material caseiro seguro 2",
+    "Material caseiro seguro 3"
+  ],
+  "passos": [
+    "Passo 1 curto e claro",
+    "Passo 2 curto e claro",
+    "Passo 3 curto e claro",
+    "Passo 4 curto e claro"
+  ],
+  "sensoriais": [
+    "BARULHO: ...",
+    "ÁGUA/TOQUE: ...",
+    "CHEIRO: ...",
+    "VISUAL: ..."
+  ],
+  "observacoes": [
+    "Pergunta de observação 1?",
+    "Pergunta de observação 2?",
+    "Pergunta de observação 3?",
+    "O que você observou?"
+  ],
+  "opcoes_observacoes": [
+    ["Frase resposta concreta A para pergunta 1.", "Frase resposta concreta B para pergunta 1.", "Frase resposta concreta C para pergunta 1."],
+    ["Frase resposta concreta A para pergunta 2.", "Frase resposta concreta B para pergunta 2.", "Frase resposta concreta C para pergunta 2."],
+    ["Frase resposta concreta A para pergunta 3.", "Frase resposta concreta B para pergunta 3.", "Frase resposta concreta C para pergunta 3."],
+    ["Frase resumo concreta A do que aconteceu.", "Frase resumo concreta B do que aconteceu.", "Frase resumo concreta C do que aconteceu."]
+  ],
+  "explicacao": "Explicação científica clara, correta e acessível em 3 a 4 frases curtas.",
+  "curta": "Explicação bem curtinha em 2 a 3 frases muito simples para quem ainda não lê.",
+  "cuidado": "Aviso de segurança claro recomendando supervisão de um adulto e sem uso de fogo, produtos tóxicos ou objetos cortantes.",
+  "apoio": ["palavra1", "palavra2", "palavra3", "palavra4", "palavra5"]
+}}
+
+Regras importantes:
+- Cada lista dentro de "opcoes_observacoes" deve ter exatamente 3 frases completas, curtas e concretas que ajudem uma criança com dificuldade de escrita a responder aquela pergunta correspondente.
+- Para "svg_desenho": crie um desenho infantil limpo e colorido com formas geométricas (circle, rect, ellipse, polygon, path, line) e SEM elementos <text> ou palavras dentro do desenho.
+"""
+    dados_gerados, erro = chamar_gemini_json(prompt, temperatura=0.4)
+    if erro:
+        return None, erro
+
+    campos_obrigatorios = [
+        "titulo", "emoji", "hipoteses", "materiais", "passos",
+        "sensoriais", "observacoes", "explicacao", "curta", "cuidado", "apoio"
+    ]
+    for campo in campos_obrigatorios:
+        if campo not in dados_gerados or not dados_gerados[campo]:
+            return None, "A Inteligência Artificial retornou um formato incompleto. Tente novamente."
+
+    dados_gerados.setdefault("imagem", "")
+    dados_gerados.setdefault("legenda_imagem", "Desenho ilustrativo da experiência")
+    dados_gerados.setdefault("svg_desenho", "")
+    if "opcoes_observacoes" not in dados_gerados or len(dados_gerados["opcoes_observacoes"]) != len(dados_gerados["observacoes"]):
+        dados_gerados["opcoes_observacoes"] = [
+            ["Sim, aconteceu isso na experiência.", "Aconteceu só um pouco.", "Não aconteceu isso."]
+            for _ in dados_gerados["observacoes"]
+        ]
+    return dados_gerados, None
+
+def melhorar_resposta_ia(pergunta, rascunho_aluno, titulo_investigacao):
+    """Ajuda a criança a transformar um rascunho curto em uma frase completa e clara."""
+    prompt = f"""
+Você é um professor de Ciências apoiando uma criança na escrita do relatório de investigação "{titulo_investigacao}".
+Pergunta: "{pergunta}"
+O que o aluno escreveu: "{rascunho_aluno}"
+
+Reescreva a ideia do aluno em 1 frase completa, simples, correta e fiel ao que ele observou, sem inventar fatos que contradigam o rascunho.
+Responda EXCLUSIVAMENTE em JSON válido:
+{{"frase_melhorada": "..."}}
+"""
+    res, erro = chamar_gemini_json(prompt, temperatura=0.3)
+    if erro:
+        return None, erro
+    frase = (res or {}).get("frase_melhorada", "").strip()
+    if not frase:
+        return None, "Não foi possível gerar a sugestão agora."
+    return frase, None
 
 def sanitizar_svg(svg_str):
     """Remove tags arriscadas ou textos indesejados de um SVG gerado pela IA."""
@@ -397,11 +454,6 @@ def speak(text):
     border-radius:12px;padding:12px 16px;font-size:18px;font-weight:700;width:100%;cursor:pointer;">
     🔊 Ouvir enunciado</button>""", height=58)
 
-def audio_bytes(upload):
-    if upload is None:
-        return None
-    return upload.getvalue()
-
 # ---------- Cabeçalho ----------
 st.title("🔬 Cientista de Bolso")
 st.markdown("Toda pergunta pode virar uma descoberta!")
@@ -465,8 +517,7 @@ if modo == "👧 Área do aluno":
                 st.session_state.etapa = 0
                 st.session_state.respostas = {}
                 st.session_state.reacoes = {}
-                st.session_state.caixa_ativa = 0
-                st.session_state.palavra_pendente = None
+                st.session_state.texto_pendente = None
                 st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
                 st.session_state.concluida = False
                 st.rerun()
@@ -477,8 +528,7 @@ if modo == "👧 Área do aluno":
             st.session_state.etapa = 0
             st.session_state.respostas = {}
             st.session_state.reacoes = {}
-            st.session_state.caixa_ativa = 0
-            st.session_state.palavra_pendente = None
+            st.session_state.texto_pendente = None
             st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
             st.session_state.concluida = False
             st.rerun()
@@ -520,19 +570,17 @@ if modo == "👧 Área do aluno":
                 st.write(f"**{i}.** {passo}")
         elif etapa == 2:
             st.markdown("## 3. 👀 O que aconteceu?")
-            observacoes_dict = {}
-            caixa_ativa = st.session_state.get("caixa_ativa", 0)
+            st.caption("Escreva sua resposta ou abra a ajuda embaixo da pergunta para escolher uma frase pronta.")
 
-            # Aplica palavra de apoio pendente ANTES de instanciar os widgets de texto
-            pendente = st.session_state.get("palavra_pendente")
+            # Aplica texto escolhido ou melhorado ANTES de criar os widgets
+            pendente = st.session_state.get("texto_pendente")
             if pendente:
-                idx_dest, palavra_inserir = pendente
-                chave_dest = f"texto_observacao_{idx_dest}"
-                atual_dest = st.session_state.get(chave_dest, "")
-                st.session_state[chave_dest] = (atual_dest + " " + palavra_inserir).strip()
-                st.session_state.palavra_pendente = None
-                st.session_state.caixa_ativa = idx_dest
-                caixa_ativa = idx_dest
+                idx_dest, novo_texto = pendente
+                st.session_state[f"texto_observacao_{idx_dest}"] = novo_texto
+                st.session_state.texto_pendente = None
+
+            observacoes_dict = {}
+            opcoes_lista = dados.get("opcoes_observacoes", [])
 
             for idx, pergunta in enumerate(dados["observacoes"]):
                 st.markdown(f"**{idx + 1}. {pergunta}**")
@@ -546,29 +594,31 @@ if modo == "👧 Área do aluno":
                     label_visibility="collapsed"
                 )
                 observacoes_dict[pergunta] = valor
-                if valor.strip():
-                    st.session_state.caixa_ativa = idx
+
+                # Ajuda concreta por pergunta: frases prontas para clicar + revisão com Gemini
+                frases_pergunta = opcoes_lista[idx] if idx < len(opcoes_lista) else []
+                with st.expander(f"💡 Precisa de ajuda na pergunta {idx + 1}? Escolha uma resposta pronta"):
+                    for opt_i, frase_pronta in enumerate(frases_pergunta):
+                        if st.button(f"✅ {frase_pronta}", key=f"frase_{idx}_{opt_i}", use_container_width=True):
+                            st.session_state.texto_pendente = (idx, frase_pronta)
+                            st.rerun()
+
+                    if valor.strip():
+                        if st.button(f"✨ Organizar minha frase com IA (Pergunta {idx + 1})", key=f"melhorar_{idx}", use_container_width=True):
+                            with st.spinner("Organizando sua resposta..."):
+                                frase_ok, err_melhoria = melhorar_resposta_ia(pergunta, valor.strip(), dados["titulo"])
+                            if err_melhoria:
+                                st.warning(err_melhoria)
+                            else:
+                                st.session_state.texto_pendente = (idx, frase_ok)
+                                st.rerun()
 
             respostas["observacoes"] = observacoes_dict
             respostas["observacao"] = "\n".join(
                 f"{perg}: {resp}" for perg, resp in observacoes_dict.items() if resp.strip()
             )
 
-            st.markdown("**Palavras que podem ajudar (clique para inserir na resposta):**")
-            alvo_idx = st.selectbox(
-                "Em qual pergunta inserir a palavra?",
-                options=list(range(len(dados["observacoes"]))),
-                index=min(caixa_ativa, len(dados["observacoes"]) - 1),
-                format_func=lambda i: f"Pergunta {i + 1}: {dados['observacoes'][i]}",
-                key="seletor_caixa_apoio"
-            )
-            cols = st.columns(len(dados["apoio"]))
-            for i, palavra in enumerate(dados["apoio"]):
-                with cols[i]:
-                    if st.button(palavra, key=f"apoio_{etapa}_{i}"):
-                        st.session_state.palavra_pendente = (alvo_idx, palavra)
-                        st.rerun()
-
+            st.divider()
             foto = st.file_uploader("📷 Envie uma foto ou desenho do experimento",
                                     type=["png", "jpg", "jpeg"], key="foto_experimento")
             if foto:
