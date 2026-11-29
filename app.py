@@ -141,145 +141,504 @@ div[data-testid="stFileUploader"] {
 </style>
 """, unsafe_allow_html=True)
 
-# ---------- Vetores animados por tema + fallback geral ----------
-SVG_SOL_SOMBRA = """
-<svg viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg">
-  <rect x="0" y="0" width="600" height="225" fill="#DFF4FC"/>
-  <rect x="0" y="225" width="600" height="75" fill="#8BC34A"/>
+# ---------- Tutorial visual em etapas (lento e detalhado) ----------
+def construir_player_tutorial(cenas, legenda_geral=""):
+    """
+    Constrói um player visual animado estilo tutorial em vídeo lento,
+    com cenas em etapas, barra de progresso e botões de pausar/avançar/repetir.
+    Cada cena em `cenas` deve ter:
+      - "titulo": título curto da etapa do tutorial
+      - "fala": explicação simples em voz alta/texto do que está acontecendo
+      - "svg": código <svg viewBox="0 0 600 260" ...> animado devagar
+    """
+    cenas_json = json.dumps(cenas, ensure_ascii=False)
+    legenda_safe = json.dumps(legenda_geral, ensure_ascii=False)
+    return f"""
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<style>
+  * {{ box-sizing: border-box; font-family: Arial, sans-serif; }}
+  body {{ margin: 0; padding: 6px; background: #FFFFFF; color: #111111; }}
+  .player-box {{
+    border: 2px solid #111111;
+    border-radius: 16px;
+    padding: 14px;
+    background: #FFFFFF;
+  }}
+  .topo-cena {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }}
+  .badge-cena {{
+    background: #1B4332;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 16px;
+    padding: 6px 12px;
+    border-radius: 999px;
+  }}
+  .legenda-topo {{
+    font-size: 15px;
+    color: #333333;
+    font-weight: 600;
+  }}
+  .tela-animacao {{
+    border: 2px solid #111111;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #F8FAFC;
+  }}
+  .barra-tempo-fundo {{
+    height: 10px;
+    background: #E2E8F0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 10px;
+  }}
+  .barra-tempo-progresso {{
+    height: 100%;
+    width: 0%;
+    background: #2E7D32;
+    transition: width 0.2s linear;
+  }}
+  .narracao-caixa {{
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: #F1F8F5;
+    border-left: 5px solid #285747;
+    border-radius: 8px;
+    font-size: 18px;
+    line-height: 1.45;
+    color: #111111;
+  }}
+  .controles {{
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }}
+  button.ctrl-btn {{
+    flex: 1 1 120px;
+    min-height: 44px;
+    border: 2px solid #111111;
+    border-radius: 10px;
+    background: #F0F4F8;
+    color: #000000;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 8px 10px;
+  }}
+  button.ctrl-btn:hover {{
+    background: #D9E2EC;
+  }}
+  button.ctrl-btn.ativo {{
+    background: #1B4332;
+    color: #FFFFFF;
+  }}
+</style>
+</head>
+<body>
+<div class="player-box">
+  <div class="topo-cena">
+    <span class="badge-cena" id="badgeCena">Cena 1</span>
+    <span class="legenda-topo" id="legendaGeral"></span>
+  </div>
+  <div class="tela-animacao" id="telaAnimacao"></div>
+  <div class="barra-tempo-fundo">
+    <div class="barra-tempo-progresso" id="barraProgresso"></div>
+  </div>
+  <div class="narracao-caixa" id="narracaoCaixa"></div>
+  <div class="controles">
+    <button class="ctrl-btn" id="btnAnterior" onclick="cenaAnterior()">⏮ Passo anterior</button>
+    <button class="ctrl-btn ativo" id="btnPlayPause" onclick="alternarPausa()">⏸ Pausar</button>
+    <button class="ctrl-btn" id="btnProximo" onclick="proximaCena()">Próximo passo ⏭</button>
+    <button class="ctrl-btn" id="btnReiniciar" onclick="reiniciarTutorial()">🔄 Recomeçar</button>
+  </div>
+</div>
 
-  <!-- Sombra animada que estica, encolhe e muda de posição conforme o sol -->
-  <ellipse cx="300" cy="232" rx="45" ry="9" fill="#33691E" opacity="0.65">
-    <animate attributeName="rx" values="115;34;115" dur="8s" repeatCount="indefinite"/>
-    <animate attributeName="cx" values="365;300;235" dur="8s" repeatCount="indefinite"/>
-  </ellipse>
+<script>
+const cenas = {cenas_json};
+document.getElementById("legendaGeral").innerText = {legenda_safe};
 
-  <!-- Objeto no centro do chão -->
-  <rect x="278" y="168" width="44" height="58" rx="6" fill="#795548" stroke="#3E2723" stroke-width="3"/>
-  <circle cx="300" cy="152" r="18" fill="#A1887F" stroke="#3E2723" stroke-width="3"/>
+let indiceAtual = 0;
+let pausado = false;
+const duracaoCenaMs = 14000; // 14 segundos por cena para ir bem devagar
+let tempoDecorrido = 0;
+let ultimoTick = Date.now();
 
-  <!-- Sol percorrendo o céu -->
-  <g>
-    <circle cx="0" cy="0" r="28" fill="#FFD54F" stroke="#F57F17" stroke-width="3">
-      <animateTransform attributeName="transform" type="translate"
-        values="95,125; 300,52; 505,125; 300,52; 95,125"
-        dur="8s" repeatCount="indefinite"/>
-    </circle>
-  </g>
-</svg>
+function renderizarCena() {{
+  const cena = cenas[indiceAtual];
+  document.getElementById("badgeCena").innerText =
+    `Passo ${{indiceAtual + 1}} de ${{cenas.length}}:${{cena.titulo}}`;
+  document.getElementById("telaAnimacao").innerHTML = cena.svg;
+  document.getElementById("narracaoCaixa").innerHTML =
+    `<strong>O que acontece agora:</strong> ${{cena.fala}}`;
+}}
+
+function atualizarBotaoPausa() {{
+  const btn = document.getElementById("btnPlayPause");
+  if (pausado) {{
+    btn.innerText = "▶ Continuar";
+    btn.classList.remove("ativo");
+  }} else {{
+    btn.innerText = "⏸ Pausar";
+    btn.classList.add("ativo");
+  }}
+}}
+
+function alternarPausa() {{
+  pausado = !pausado;
+  ultimoTick = Date.now();
+  atualizarBotaoPausa();
+}}
+
+function proximaCena() {{
+  indiceAtual = (indiceAtual + 1) % cenas.length;
+  tempoDecorrido = 0;
+  ultimoTick = Date.now();
+  renderizarCena();
+  document.getElementById("barraProgresso").style.width = "0%";
+}}
+
+function cenaAnterior() {{
+  indiceAtual = (indiceAtual - 1 + cenas.length) % cenas.length;
+  tempoDecorrido = 0;
+  ultimoTick = Date.now();
+  renderizarCena();
+  document.getElementById("barraProgresso").style.width = "0%";
+}}
+
+function reiniciarTutorial() {{
+  indiceAtual = 0;
+  tempoDecorrido = 0;
+  pausado = false;
+  ultimoTick = Date.now();
+  atualizarBotaoPausa();
+  renderizarCena();
+  document.getElementById("barraProgresso").style.width = "0%";
+}}
+
+setInterval(() => {{
+  const agora = Date.now();
+  if (!pausado) {{
+    tempoDecorrido += (agora - ultimoTick);
+    if (tempoDecorrido >= duracaoCenaMs) {{
+      indiceAtual = (indiceAtual + 1) % cenas.length;
+      tempoDecorrido = 0;
+      renderizarCena();
+    }}
+  }}
+  ultimoTick = agora;
+  const pct = Math.min(100, (tempoDecorrido / duracaoCenaMs) * 100);
+  document.getElementById("barraProgresso").style.width = pct + "%";
+}}, 120);
+
+renderizarCena();
+</script>
+</body>
+</html>
 """
 
-SVG_PAO_BOLHAS = """
-<svg viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg">
-  <rect x="0" y="0" width="600" height="220" fill="#FFF8E1"/>
-  <rect x="0" y="220" width="600" height="80" fill="#D7CCC8"/>
+CENAS_PAO = [
+    {
+        "titulo": "Água morna e açúcar",
+        "fala": "Primeiro, colocamos água morna no copo transparente e uma pitada de açúcar. A água morna ajuda o fermento a acordar sem queimar.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="185" fill="#FFF8E1"/>
+          <rect x="0" y="185" width="600" height="55" fill="#D7CCC8"/>
+          <rect x="235" y="65" width="130" height="120" rx="14" fill="#E1F5FE" fill-opacity="0.7" stroke="#0277BD" stroke-width="4"/>
+          <rect x="240" y="128" width="120" height="53" rx="8" fill="#B3E5FC"/>
+          <!-- Colher mexendo devagar -->
+          <g>
+            <line x1="275" y1="35" x2="310" y2="150" stroke="#78909C" stroke-width="6" stroke-linecap="round"/>
+            <ellipse cx="314" cy="156" rx="12" ry="7" fill="#B0BEC5" stroke="#455A64" stroke-width="2"/>
+            <animateTransform attributeName="transform" type="rotate"
+              values="-14 300 120; 14 300 120; -14 300 120" dur="6s" repeatCount="indefinite"/>
+          </g>
+        </svg>
+        """
+    },
+    {
+        "titulo": "Entra o fermento",
+        "fala": "Agora entra o fermento biológico. Ele é feito de seres vivos minúsculos, chamados leveduras, que vão usar o açúcar como alimento.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="185" fill="#FFF8E1"/>
+          <rect x="0" y="185" width="600" height="55" fill="#D7CCC8"/>
+          <rect x="235" y="65" width="130" height="120" rx="14" fill="#E1F5FE" fill-opacity="0.7" stroke="#0277BD" stroke-width="4"/>
+          <rect x="240" y="128" width="120" height="53" rx="8" fill="#FFE0B2"/>
+          <!-- Grãozinhos de fermento caindo devagar -->
+          <circle cx="285" cy="30" r="5" fill="#8D6E63">
+            <animate attributeName="cy" values="25;145" dur="5s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="305" cy="20" r="5" fill="#8D6E63">
+            <animate attributeName="cy" values="15;152" dur="6s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="322" cy="40" r="5" fill="#8D6E63">
+            <animate attributeName="cy" values="35;148" dur="5.5s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+        """
+    },
+    {
+        "titulo": "Bolhas subindo devagar",
+        "fala": "Ao comer o açúcar, as leveduras liberam um gás chamado gás carbônico. Veja as bolhas subindo aos poucos dentro do líquido.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="185" fill="#FFF8E1"/>
+          <rect x="0" y="185" width="600" height="55" fill="#D7CCC8"/>
+          <rect x="235" y="65" width="130" height="120" rx="14" fill="#E1F5FE" fill-opacity="0.75" stroke="#0277BD" stroke-width="4"/>
+          <rect x="240" y="116" width="120" height="65" rx="8" fill="#FFCC80"/>
+          <circle cx="272" cy="165" r="6" fill="#FFFFFF">
+            <animate attributeName="cy" values="172;118" dur="5s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="1;0.2" dur="5s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="302" cy="170" r="8" fill="#FFFFFF">
+            <animate attributeName="cy" values="175;118" dur="6.5s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="1;0.2" dur="6.5s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="330" cy="160" r="5" fill="#FFFFFF">
+            <animate attributeName="cy" values="168;118" dur="5.8s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="1;0.2" dur="5.8s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+        """
+    },
+    {
+        "titulo": "Espuma e volume maior",
+        "fala": "Com o passar dos minutos, muitas bolhas se juntam e formam espuma em cima, fazendo o volume subir. Na massa do pão, esse gás faz a massa crescer.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="185" fill="#FFF8E1"/>
+          <rect x="0" y="185" width="600" height="55" fill="#D7CCC8"/>
+          <rect x="235" y="65" width="130" height="120" rx="14" fill="#E1F5FE" fill-opacity="0.75" stroke="#0277BD" stroke-width="4"/>
+          <rect x="240" y="96" width="120" height="85" rx="8" fill="#FFCC80"/>
+          <ellipse cx="300" cy="94" rx="56" ry="13" fill="#FFFDE7" stroke="#FFB74D" stroke-width="2">
+            <animate attributeName="ry" values="10;15;10" dur="6s" repeatCount="indefinite"/>
+          </ellipse>
+        </svg>
+        """
+    }
+]
 
-  <!-- Copo -->
-  <rect x="235" y="85" width="130" height="135" rx="14" fill="#E1F5FE" fill-opacity="0.75" stroke="#0277BD" stroke-width="4"/>
-  <!-- Massa / água crescendo -->
-  <rect x="240" y="135" width="120" height="80" rx="8" fill="#FFCC80">
-    <animate attributeName="y" values="155;118;155" dur="6s" repeatCount="indefinite"/>
-    <animate attributeName="height" values="60;97;60" dur="6s" repeatCount="indefinite"/>
-  </rect>
-  <!-- Espuma no topo -->
-  <ellipse cx="300" cy="118" rx="56" ry="12" fill="#FFFFFF" stroke="#FFB74D" stroke-width="2">
-    <animate attributeName="cy" values="155;118;155" dur="6s" repeatCount="indefinite"/>
-  </ellipse>
-  <!-- Bolhas subindo -->
-  <circle cx="275" cy="195" r="6" fill="#FFFFFF">
-    <animate attributeName="cy" values="200;118" dur="2.6s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="1;0" dur="2.6s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="305" cy="200" r="8" fill="#FFFFFF">
-    <animate attributeName="cy" values="202;118" dur="3.1s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="1;0" dur="3.1s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="330" cy="190" r="5" fill="#FFFFFF">
-    <animate attributeName="cy" values="195;118" dur="2.2s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="1;0" dur="2.2s" repeatCount="indefinite"/>
-  </circle>
-</svg>
-"""
+CENAS_POCA = [
+    {
+        "titulo": "Mesma água no sol e na sombra",
+        "fala": "Colocamos a mesma quantidade de água em dois pratos: um fica no sol e o outro fica na sombra.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#E0F7FA"/>
+          <rect x="0" y="180" width="600" height="60" fill="#A5D6A7"/>
+          <circle cx="495" cy="55" r="26" fill="#FFEE58" stroke="#FBC02D" stroke-width="3"/>
+          <ellipse cx="195" cy="195" rx="90" ry="16" fill="#FFFFFF" stroke="#546E7A" stroke-width="3"/>
+          <ellipse cx="195" cy="193" rx="64" ry="9" fill="#4FC3F7"/>
+          <ellipse cx="415" cy="195" rx="90" ry="16" fill="#FFFFFF" stroke="#546E7A" stroke-width="3"/>
+          <ellipse cx="415" cy="193" rx="64" ry="9" fill="#4FC3F7"/>
+        </svg>
+        """
+    },
+    {
+        "titulo": "O calor aquece a água no sol",
+        "fala": "No sol, a água recebe mais calor. Parte da água líquida começa a virar vapor invisível e sobe para o ar.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#E0F7FA"/>
+          <rect x="0" y="180" width="600" height="60" fill="#A5D6A7"/>
+          <circle cx="495" cy="55" r="28" fill="#FFD54F" stroke="#F57F17" stroke-width="3"/>
+          <ellipse cx="195" cy="195" rx="90" ry="16" fill="#FFFFFF" stroke="#546E7A" stroke-width="3"/>
+          <ellipse cx="195" cy="193" rx="52" ry="8" fill="#4FC3F7"/>
+          <path d="M175,178 Q165,152 178,128" fill="none" stroke="#0288D1" stroke-width="3" stroke-linecap="round">
+            <animate attributeName="opacity" values="0.2;0.9;0.2" dur="5s" repeatCount="indefinite"/>
+          </path>
+          <path d="M210,178 Q220,152 207,128" fill="none" stroke="#0288D1" stroke-width="3" stroke-linecap="round">
+            <animate attributeName="opacity" values="0.9;0.2;0.9" dur="5s" repeatCount="indefinite"/>
+          </path>
+          <ellipse cx="415" cy="195" rx="90" ry="16" fill="#FFFFFF" stroke="#546E7A" stroke-width="3"/>
+          <ellipse cx="415" cy="193" rx="62" ry="9" fill="#4FC3F7"/>
+        </svg>
+        """
+    },
+    {
+        "titulo": "Comparando depois de um tempo",
+        "fala": "Depois de um tempo, o prato no sol tem bem menos água. A água não sumiu de verdade: virou vapor no ar (evaporação).",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#E0F7FA"/>
+          <rect x="0" y="180" width="600" height="60" fill="#A5D6A7"/>
+          <circle cx="495" cy="55" r="28" fill="#FFD54F" stroke="#F57F17" stroke-width="3"/>
+          <ellipse cx="195" cy="195" rx="90" ry="16" fill="#FFFFFF" stroke="#546E7A" stroke-width="3"/>
+          <ellipse cx="195" cy="193" rx="26" ry="5" fill="#4FC3F7"/>
+          <ellipse cx="415" cy="195" rx="90" ry="16" fill="#FFFFFF" stroke="#546E7A" stroke-width="3"/>
+          <ellipse cx="415" cy="193" rx="58" ry="8" fill="#4FC3F7"/>
+        </svg>
+        """
+    }
+]
 
-SVG_POCA_EVAPORACAO = """
-<svg viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg">
-  <rect x="0" y="0" width="600" height="215" fill="#E0F7FA"/>
-  <rect x="0" y="215" width="600" height="85" fill="#A5D6A7"/>
+CENAS_CORACAO = [
+    {
+        "titulo": "Em repouso (descansando)",
+        "fala": "Quando estamos sentados e descansando, os músculos precisam de menos energia. O coração bate em um ritmo mais calmo.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#FCE4EC"/>
+          <rect x="0" y="180" width="600" height="60" fill="#C8E6C9"/>
+          <g transform="translate(300, 118)">
+            <path d="M0,42 C-58,4 -64,-46 -28,-55 C-10,-58 -2,-46 0,-37 C2,-46 10,-58 28,-55 C64,-46 58,4 0,42 Z"
+                  fill="#EF5350" stroke="#8E0000" stroke-width="3">
+              <animateTransform attributeName="transform" type="scale"
+                values="1; 1.07; 1" dur="3.2s" repeatCount="indefinite"/>
+            </path>
+          </g>
+        </svg>
+        """
+    },
+    {
+        "titulo": "Movimentando o corpo",
+        "fala": "Quando marchamos ou corremos, os músculos trabalham mais e pedem mais oxigênio. O coração acelera para mandar sangue mais rápido.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#FCE4EC"/>
+          <rect x="0" y="180" width="600" height="60" fill="#C8E6C9"/>
+          <g transform="translate(300, 118)">
+            <path d="M0,42 C-58,4 -64,-46 -28,-55 C-10,-58 -2,-46 0,-37 C2,-46 10,-58 28,-55 C64,-46 58,4 0,42 Z"
+                  fill="#E53935" stroke="#8E0000" stroke-width="3">
+              <animateTransform attributeName="transform" type="scale"
+                values="1; 1.16; 1; 1.14; 1" dur="1.8s" repeatCount="indefinite"/>
+            </path>
+          </g>
+        </svg>
+        """
+    },
+    {
+        "titulo": "Voltando ao ritmo calmo",
+        "fala": "Depois que paramos e descansamos, o corpo precisa de menos oxigênio extra e os batimentos vão ficando mais calmos de novo.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#FCE4EC"/>
+          <rect x="0" y="180" width="600" height="60" fill="#C8E6C9"/>
+          <g transform="translate(300, 118)">
+            <path d="M0,42 C-58,4 -64,-46 -28,-55 C-10,-58 -2,-46 0,-37 C2,-46 10,-58 28,-55 C64,-46 58,4 0,42 Z"
+                  fill="#EF5350" stroke="#8E0000" stroke-width="3">
+              <animateTransform attributeName="transform" type="scale"
+                values="1; 1.08; 1" dur="2.8s" repeatCount="indefinite"/>
+            </path>
+          </g>
+        </svg>
+        """
+    }
+]
 
-  <!-- Sol brilhando -->
-  <circle cx="490" cy="68" r="32" fill="#FFEE58" stroke="#FBC02D" stroke-width="3">
-    <animate attributeName="r" values="30;35;30" dur="3s" repeatCount="indefinite"/>
-  </circle>
+CENAS_SOL_SOMBRA = [
+    {
+        "titulo": "Luz baixa de lado",
+        "fala": "Quando a luz fica mais baixa de lado, a sombra costuma ficar mais comprida.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#DFF4FC"/>
+          <rect x="0" y="180" width="600" height="60" fill="#8BC34A"/>
+          <ellipse cx="355" cy="187" rx="115" ry="9" fill="#33691E" opacity="0.65"/>
+          <rect x="278" y="128" width="44" height="54" rx="6" fill="#795548" stroke="#3E2723" stroke-width="3"/>
+          <circle cx="300" cy="112" r="17" fill="#A1887F" stroke="#3E2723" stroke-width="3"/>
+          <circle cx="115" cy="115" r="24" fill="#FFD54F" stroke="#F57F17" stroke-width="3"/>
+        </svg>
+        """
+    },
+    {
+        "titulo": "Luz bem no alto",
+        "fala": "Quando a luz sobe para o alto, a sombra fica mais curta e mais perto da base do objeto.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#DFF4FC"/>
+          <rect x="0" y="180" width="600" height="60" fill="#8BC34A"/>
+          <ellipse cx="300" cy="187" rx="34" ry="8" fill="#33691E" opacity="0.65"/>
+          <rect x="278" y="128" width="44" height="54" rx="6" fill="#795548" stroke="#3E2723" stroke-width="3"/>
+          <circle cx="300" cy="112" r="17" fill="#A1887F" stroke="#3E2723" stroke-width="3"/>
+          <circle cx="300" cy="42" r="24" fill="#FFD54F" stroke="#F57F17" stroke-width="3"/>
+        </svg>
+        """
+    },
+    {
+        "titulo": "Mudando de lado",
+        "fala": "Se a luz muda de lado, a sombra também muda de direção, porque o objeto bloqueia a luz.",
+        "svg": """
+        <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+          <rect x="0" y="0" width="600" height="180" fill="#DFF4FC"/>
+          <rect x="0" y="180" width="600" height="60" fill="#8BC34A"/>
+          <ellipse cx="245" cy="187" rx="110" ry="9" fill="#33691E" opacity="0.65"/>
+          <rect x="278" y="128" width="44" height="54" rx="6" fill="#795548" stroke="#3E2723" stroke-width="3"/>
+          <circle cx="300" cy="112" r="17" fill="#A1887F" stroke="#3E2723" stroke-width="3"/>
+          <circle cx="485" cy="115" r="24" fill="#FFD54F" stroke="#F57F17" stroke-width="3"/>
+        </svg>
+        """
+    }
+]
 
-  <!-- Prato no sol (água diminui e vapor sobe) -->
-  <ellipse cx="200" cy="232" rx="95" ry="18" fill="#FFFFFF" stroke="#546E7A" stroke-width="3"/>
-  <ellipse cx="200" cy="230" rx="68" ry="10" fill="#4FC3F7">
-    <animate attributeName="rx" values="68;34;68" dur="7s" repeatCount="indefinite"/>
-    <animate attributeName="ry" values="10;5;10" dur="7s" repeatCount="indefinite"/>
-  </ellipse>
-  <path d="M180,212 Q170,185 182,160" fill="none" stroke="#0288D1" stroke-width="3" stroke-linecap="round">
-    <animate attributeName="opacity" values="0.2;0.9;0.2" dur="3s" repeatCount="indefinite"/>
-    <animateTransform attributeName="transform" type="translate" values="0,8; 0,-12; 0,8" dur="3s" repeatCount="indefinite"/>
-  </path>
-  <path d="M215,212 Q225,185 213,160" fill="none" stroke="#0288D1" stroke-width="3" stroke-linecap="round">
-    <animate attributeName="opacity" values="0.9;0.2;0.9" dur="3s" repeatCount="indefinite"/>
-    <animateTransform attributeName="transform" type="translate" values="0,8; 0,-12; 0,8" dur="3s" repeatCount="indefinite"/>
-  </path>
-
-  <!-- Prato na sombra (água muda bem devagar) -->
-  <ellipse cx="420" cy="232" rx="95" ry="18" fill="#FFFFFF" stroke="#546E7A" stroke-width="3"/>
-  <ellipse cx="420" cy="230" rx="68" ry="10" fill="#4FC3F7">
-    <animate attributeName="rx" values="68;58;68" dur="7s" repeatCount="indefinite"/>
-  </ellipse>
-</svg>
-"""
-
-SVG_CORACAO_RITMO = """
-<svg viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg">
-  <rect x="0" y="0" width="600" height="220" fill="#FCE4EC"/>
-  <rect x="0" y="220" width="600" height="80" fill="#C8E6C9"/>
-
-  <!-- Coração pulsante -->
-  <g transform="translate(300, 140)">
-    <path d="M0,48 C-65,4 -72,-52 -32,-62 C-12,-66 -2,-52 0,-42 C2,-52 12,-66 32,-62 C72,-52 65,4 0,48 Z"
-          fill="#E53935" stroke="#8E0000" stroke-width="3">
-      <animateTransform attributeName="transform" type="scale"
-        values="1; 1.18; 1; 1.12; 1" dur="1.4s" repeatCount="indefinite"/>
-    </path>
-  </g>
-</svg>
-"""
-
-SVG_PADRAO_INVESTIGACAO = """
-<svg viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg">
-  <rect x="0" y="0" width="600" height="225" fill="#E8F5E9"/>
-  <rect x="0" y="225" width="600" height="75" fill="#C5E1A5"/>
-
-  <!-- Tubo / indicador em movimento -->
-  <rect x="265" y="95" width="70" height="125" rx="16" fill="#FFFFFF" stroke="#2E7D32" stroke-width="4"/>
-  <rect x="270" y="150" width="60" height="65" rx="10" fill="#4CAF50">
-    <animate attributeName="y" values="175;132;175" dur="5s" repeatCount="indefinite"/>
-    <animate attributeName="height" values="40;83;40" dur="5s" repeatCount="indefinite"/>
-  </rect>
-
-  <!-- Partículas/bolhas de observação subindo -->
-  <circle cx="288" cy="180" r="6" fill="#FFF59D">
-    <animate attributeName="cy" values="195;110" dur="2.8s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="1;0" dur="2.8s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="312" cy="185" r="7" fill="#81D4FA">
-    <animate attributeName="cy" values="200;105" dur="3.4s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="1;0" dur="3.4s" repeatCount="indefinite"/>
-  </circle>
-</svg>
-"""
+def cenas_padrao_para_tema(titulo_tema="", passos=None):
+    """Monta 3 cenas lentas de tutorial caso a IA não retorne cenas prontas."""
+    passos_lista = passos or []
+    p1 = passos_lista[0] if len(passos_lista) > 0 else "Separamos os materiais com cuidado e atenção."
+    p2 = passos_lista[1] if len(passos_lista) > 1 else "Fazemos o teste passo a passo observando o que muda."
+    p3 = passos_lista[2] if len(passos_lista) > 2 else "Comparamos o antes e o depois para descobrir o porquê."
+    return [
+        {
+            "titulo": "Preparar o teste",
+            "fala": p1,
+            "svg": """
+            <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+              <rect x="0" y="0" width="600" height="180" fill="#E8F5E9"/>
+              <rect x="0" y="180" width="600" height="60" fill="#C5E1A5"/>
+              <rect x="180" y="110" width="65" height="70" rx="10" fill="#FFFFFF" stroke="#2E7D32" stroke-width="3"/>
+              <rect x="268" y="110" width="65" height="70" rx="10" fill="#FFFFFF" stroke="#2E7D32" stroke-width="3"/>
+              <rect x="356" y="110" width="65" height="70" rx="10" fill="#FFFFFF" stroke="#2E7D32" stroke-width="3"/>
+            </svg>
+            """
+        },
+        {
+            "titulo": "Observar a mudança",
+            "fala": p2,
+            "svg": """
+            <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+              <rect x="0" y="0" width="600" height="180" fill="#E8F5E9"/>
+              <rect x="0" y="180" width="600" height="60" fill="#C5E1A5"/>
+              <rect x="268" y="75" width="64" height="105" rx="14" fill="#FFFFFF" stroke="#2E7D32" stroke-width="3"/>
+              <rect x="273" y="112" width="54" height="63" rx="8" fill="#4CAF50">
+                <animate attributeName="y" values="145;105;145" dur="7s" repeatCount="indefinite"/>
+                <animate attributeName="height" values="30;70;30" dur="7s" repeatCount="indefinite"/>
+              </rect>
+            </svg>
+            """
+        },
+        {
+            "titulo": "Guardar a descoberta",
+            "fala": p3,
+            "svg": """
+            <svg viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:240px;display:block;">
+              <rect x="0" y="0" width="600" height="180" fill="#E8F5E9"/>
+              <rect x="0" y="180" width="600" height="60" fill="#C5E1A5"/>
+              <circle cx="300" cy="115" r="42" fill="#FFF59D" stroke="#FBC02D" stroke-width="3">
+                <animate attributeName="r" values="38;44;38" dur="5s" repeatCount="indefinite"/>
+              </circle>
+            </svg>
+            """
+        }
+    ]
 
 # ---------- Dados das investigações ----------
 investigacoes = {
     "pao": {
         "titulo": "Por que o pão cresce?", "emoji": "🍞",
         "imagem": "",
-        "svg_desenho": SVG_PAO_BOLHAS,
-        "legenda_imagem": "Animação das bolhas e do crescimento da mistura com fermento",
+        "cenas_tutorial": CENAS_PAO,
+        "legenda_imagem": "Tutorial visual em etapas: acompanhe devagar o que acontece na mistura",
         "hipoteses": ["O fermento produz um gás.", "A farinha aumenta de tamanho.", "O pão cresce sozinho."],
         "materiais": ["Um copo transparente.", "Água morna, nunca quente.", "Fermento biológico seco.", "Um pouco de açúcar.", "Uma colher."],
         "passos": ["Coloque um pouco de água morna no copo.", "Acrescente uma pequena quantidade de fermento.", "Coloque uma pitada de açúcar.", "Misture devagar.", "Observe o que acontece durante alguns minutos."],
@@ -304,8 +663,8 @@ investigacoes = {
     "poca": {
         "titulo": "Para onde vai a água da poça?", "emoji": "💧",
         "imagem": "",
-        "svg_desenho": SVG_POCA_EVAPORACAO,
-        "legenda_imagem": "Animação da água evaporando mais rápido no sol do que na sombra",
+        "cenas_tutorial": CENAS_POCA,
+        "legenda_imagem": "Tutorial visual em etapas: compare o prato no sol e o prato na sombra",
         "hipoteses": ["A água vira vapor e vai para o ar.", "A água entra no chão.", "A água desaparece completamente."],
         "materiais": ["Dois pratos iguais.", "Um pouco de água.", "Um local com sol.", "Um local com sombra."],
         "passos": ["Coloque a mesma quantidade de água nos dois pratos.", "Deixe um prato em um local com sol.", "Deixe o outro em um local com sombra.", "Observe os pratos depois de algum tempo.", "Compare a quantidade de água."],
@@ -330,8 +689,8 @@ investigacoes = {
     "coracao": {
         "titulo": "Por que o coração acelera quando corremos?", "emoji": "❤️",
         "imagem": "",
-        "svg_desenho": SVG_CORACAO_RITMO,
-        "legenda_imagem": "Animação do ritmo dos batimentos durante o movimento",
+        "cenas_tutorial": CENAS_CORACAO,
+        "legenda_imagem": "Tutorial visual em etapas: veja como o ritmo muda do repouso para o movimento",
         "hipoteses": ["O coração bate mais rápido para levar sangue pelo corpo.", "O coração fica cansado e para de funcionar.", "O coração bate mais rápido porque fazemos barulho."],
         "materiais": ["Um relógio ou cronômetro.", "Um local seguro para ficar em pé.", "A ajuda de um adulto."],
         "passos": ["Sente-se e descanse por alguns minutos.", "Com ajuda de um adulto, perceba os batimentos no pulso.", "Conte os batimentos durante 30 segundos, se conseguir.", "Marche devagar no mesmo lugar por 30 segundos.", "Pare, descanse e perceba novamente os batimentos."],
@@ -437,51 +796,60 @@ def chamar_gemini_json(prompt, temperatura=0.4):
     except Exception as exc:
         return None, f"Não foi possível interpretar a resposta da Inteligência Artificial: {exc}"
 
-def animar_svg_automatico(svg_str, pergunta_texto=""):
-    """Garante movimento contínuo no SVG para qualquer pergunta."""
-    p = (pergunta_texto or "").lower()
-    if any(palavra in p for palavra in ["sombra", "sol", "luz", "lanterna", "dia", "tempo"]):
-        return SVG_SOL_SOMBRA
-
+def limpar_svg_cena(svg_str):
+    """Limpa e padroniza um SVG individual para uma cena do tutorial."""
     if not svg_str:
-        return SVG_PADRAO_INVESTIGACAO
-
+        return ""
     match = re.search(r"<svg\b.*?</svg>", svg_str, flags=re.DOTALL | re.IGNORECASE)
     if not match:
-        return SVG_PADRAO_INVESTIGACAO
-
+        return ""
     limpo = match.group(0)
     limpo = re.sub(r"<script\b.*?</script>", "", limpo, flags=re.DOTALL | re.IGNORECASE)
     limpo = re.sub(r"<text\b.*?</text>", "", limpo, flags=re.DOTALL | re.IGNORECASE)
     limpo = re.sub(r'\son[a-z]+\s*=\s*"[^"]*"', "", limpo, flags=re.IGNORECASE)
-
-    if "<animate" not in limpo.lower():
-        limpo = re.sub(
-            r"(<circle\b[^>]*)(/?>)",
-            r'\1><animate attributeName="opacity" values="0.7;1;0.7" dur="3s" repeatCount="indefinite"/></circle>',
-            limpo,
-            count=2,
-            flags=re.IGNORECASE
-        )
-        limpo = re.sub(
-            r"(<ellipse\b[^>]*)(/?>)",
-            r'\1><animate attributeName="opacity" values="0.65;0.95;0.65" dur="4s" repeatCount="indefinite"/></ellipse>',
-            limpo,
-            count=1,
-            flags=re.IGNORECASE
-        )
-
     limpo = re.sub(
         r"<svg\b",
-        '<svg style="width:100%;max-height:270px;display:block;margin:0 auto;"',
+        '<svg style="width:100%;max-height:240px;display:block;"',
         limpo,
         count=1,
         flags=re.IGNORECASE
     )
     return limpo
 
+def obter_cenas_tutorial(dados_dict):
+    """Retorna uma lista de 3 a 4 cenas passo a passo para qualquer investigação."""
+    titulo = (dados_dict.get("titulo") or "").strip()
+    passos = dados_dict.get("passos") or []
+
+    if dados_dict.get("cenas_tutorial"):
+        return dados_dict["cenas_tutorial"]
+
+    p_lower = titulo.lower()
+    if any(palavra in p_lower for palavra in ["sombra", "sol", "luz", "lanterna", "dia", "tempo"]):
+        return CENAS_SOL_SOMBRA
+
+    cenas_ia = dados_dict.get("cenas_ia")
+    if isinstance(cenas_ia, list) and len(cenas_ia) >= 2:
+        validadas = []
+        fallback_cenas = cenas_padrao_para_tema(titulo, passos)
+        for idx, item in enumerate(cenas_ia[:4]):
+            if not isinstance(item, dict):
+                continue
+            svg_ok = limpar_svg_cena(item.get("svg", ""))
+            if not svg_ok:
+                svg_ok = fallback_cenas[idx % len(fallback_cenas)]["svg"]
+            validadas.append({
+                "titulo": (item.get("titulo") or f"Etapa {idx + 1}").strip(),
+                "fala": (item.get("fala") or fallback_cenas[idx % len(fallback_cenas)]["fala"]).strip(),
+                "svg": svg_ok
+            })
+        if len(validadas) >= 2:
+            return validadas
+
+    return cenas_padrao_para_tema(titulo, passos)
+
 def gerar_investigacao_ia(pergunta_usuario):
-    """Gera automaticamente uma investigação completa + alternativas de resposta + vetor animado."""
+    """Gera automaticamente uma investigação completa + alternativas de resposta + cenas de tutorial."""
     prompt = f"""
 Você é um professor de Ciências para crianças e educação inclusiva.
 Crie uma investigação científica simples, segura e acessível para responder à seguinte pergunta de uma criança:
@@ -492,8 +860,7 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
   "titulo": "Pergunta formatada de forma clara e curta",
   "emoji": "1 emoji adequado ao tema",
   "imagem": "",
-  "legenda_imagem": "Animação ilustrativa da experiência em tempo real",
-  "svg_desenho": "<svg viewBox=\\"0 0 600 300\\" xmlns=\\"[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)\\">...</svg>",
+  "legenda_imagem": "Tutorial visual em etapas: acompanhe devagar cada passo",
   "hipoteses": [
     "Hipótese 1 correta em linguagem simples para criança",
     "Hipótese 2 plausível mas incorreta em linguagem simples",
@@ -528,6 +895,23 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
     ["Frase resposta concreta A para pergunta 3.", "Frase resposta concreta B para pergunta 3.", "Frase resposta concreta C para pergunta 3."],
     ["Frase resumo concreta A do que aconteceu.", "Frase resumo concreta B do que aconteceu.", "Frase resumo concreta C do que aconteceu."]
   ],
+  "cenas_ia": [
+    {{
+      "titulo": "Passo 1: preparar",
+      "fala": "Explicação simples do que acontece neste momento.",
+      "svg": "<svg viewBox=\\"0 0 600 240\\" xmlns=\\"[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)\\">...</svg>"
+    }},
+    {{
+      "titulo": "Passo 2: observar",
+      "fala": "Explicação simples da transformação ou observação.",
+      "svg": "<svg viewBox=\\"0 0 600 240\\" xmlns=\\"[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)\\">...</svg>"
+    }},
+    {{
+      "titulo": "Passo 3: resultado",
+      "fala": "Explicação simples do que dá para notar ao final.",
+      "svg": "<svg viewBox=\\"0 0 600 240\\" xmlns=\\"[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)\\">...</svg>"
+    }}
+  ],
   "explicacao": "Explicação científica clara, correta e acessível em 3 a 4 frases curtas.",
   "curta": "Explicação bem curtinha em 2 a 3 frases muito simples para quem ainda não lê.",
   "cuidado": "Aviso de segurança claro recomendando supervisão de um adulto e sem uso de fogo, produtos tóxicos ou objetos cortantes.",
@@ -536,7 +920,7 @@ Responda EXCLUSIVAMENTE em JSON válido, sem markdown e sem texto fora do JSON, 
 
 Regras importantes:
 - Cada lista dentro de "opcoes_observacoes" deve ter exatamente 3 frases completas, curtas e concretas que ajudem uma criança com dificuldade de escrita a responder aquela pergunta correspondente.
-- Para "svg_desenho": crie um desenho infantil limpo e colorido com formas geométricas (circle, rect, ellipse, polygon, path, line) e inclua tags <animate> ou <animateTransform> com repeatCount="indefinite" para mostrar movimento contínuo. NÃO coloque elementos <text> ou palavras dentro do desenho.
+- Em "cenas_ia", gere 3 cenas visuais distintas para o tema da pergunta, cada uma com formas geométricas coloridas (circle, rect, ellipse, polygon, path, line) e animações lentas (<animate> ou <animateTransform> com repeatCount="indefinite" e dur="4s" a "8s"). NÃO coloque <text> dentro do SVG.
 """
     dados_gerados, erro = chamar_gemini_json(prompt, temperatura=0.4)
     if erro:
@@ -551,11 +935,7 @@ Regras importantes:
             return None, "A Inteligência Artificial retornou um formato incompleto. Tente novamente."
 
     dados_gerados.setdefault("imagem", "")
-    dados_gerados.setdefault("legenda_imagem", "Animação ilustrativa da experiência em tempo real")
-    dados_gerados["svg_desenho"] = animar_svg_automatico(
-        dados_gerados.get("svg_desenho", ""),
-        pergunta_usuario
-    )
+    dados_gerados.setdefault("legenda_imagem", "Tutorial visual em etapas: acompanhe devagar cada passo")
     if "opcoes_observacoes" not in dados_gerados or len(dados_gerados["opcoes_observacoes"]) != len(dados_gerados["observacoes"]):
         dados_gerados["opcoes_observacoes"] = [
             ["Sim, aconteceu isso na experiência.", "Aconteceu só um pouco.", "Não aconteceu isso."]
@@ -583,18 +963,10 @@ Responda EXCLUSIVAMENTE em JSON válido:
     return frase, None
 
 def exibir_desenho(dados_dict):
-    """Exibe sempre um vetor animado SVG para qualquer investigação."""
-    legenda = (dados_dict.get("legenda_imagem") or "Animação ilustrativa da experiência em tempo real").strip()
-    svg_raw = (dados_dict.get("svg_desenho") or "").strip()
-    titulo = (dados_dict.get("titulo") or "").strip()
-
-    svg_animado = animar_svg_automatico(svg_raw, titulo)
-    if legenda:
-        st.caption(legenda)
-    components.html(
-        f'<div style="background:#FFFFFF;border:2px solid #111111;border-radius:14px;padding:10px;overflow:hidden;">{svg_animado}</div>',
-        height=305
-    )
+    """Exibe o tutorial visual animado em etapas com controles lentos e narrados."""
+    legenda = (dados_dict.get("legenda_imagem") or "Tutorial visual em etapas: acompanhe devagar cada passo").strip()
+    cenas = obter_cenas_tutorial(dados_dict)
+    components.html(construir_player_tutorial(cenas, legenda), height=495)
 
 def montar_html_resumo(registro):
     """Gera um documento HTML organizado estilo atividade escolar com emblema, foto e retorno."""
@@ -939,283 +1311,4 @@ if modo == "👧 Área do aluno":
                 st.session_state.foto_base64 = None
                 st.session_state.foto_mime = None
                 st.session_state.audio_bytes = None
-                st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
-                st.session_state.concluida = False
-                st.rerun()
-        else:
-            st.session_state.atividade_id = str(uuid.uuid4())
-            st.session_state.investigacao = chave
-            st.session_state.dados_ia = None
-            st.session_state.etapa = 0
-            st.session_state.respostas = {}
-            st.session_state.reacoes = {}
-            st.session_state.texto_pendente = None
-            st.session_state.foto_nome = None
-            st.session_state.foto_base64 = None
-            st.session_state.foto_mime = None
-            st.session_state.audio_bytes = None
-            st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
-            st.session_state.concluida = False
-            st.rerun()
-
-    if st.session_state.get("investigacao"):
-        if st.session_state.investigacao == "ia" and st.session_state.get("dados_ia"):
-            dados = st.session_state.dados_ia
-        else:
-            dados = investigacoes[st.session_state.investigacao]
-
-        etapa = st.session_state.get("etapa", 0)
-        st.divider()
-        st.subheader(f'{dados["emoji"]} {dados["titulo"]}')
-        st.progress((etapa + 1) / 4, text=f"Etapa {etapa + 1} de 4")
-
-        respostas = st.session_state.setdefault("respostas", {})
-        reacoes = st.session_state.setdefault("reacoes", {})
-        labels_reacao = ["😍 Achei muito legal", "🤔 Fiquei curioso", "🆘 Preciso de ajuda"]
-
-        if etapa == 0:
-            st.markdown("## 1. 💭 Eu acho que...")
-            enunciado = "O que você acha que vai acontecer?"
-            st.write(enunciado); speak(enunciado)
-            respostas["hipotese"] = st.radio("Escolha sua ideia:", dados["hipoteses"], key="resp_hipotese")
-        elif etapa == 1:
-            st.markdown("## 2. 🧪 Vamos testar!")
-            enunciado = "Antes de começar, vamos conhecer a experiência."
-            st.write(enunciado); speak(enunciado)
-            exibir_desenho(dados)
-            st.markdown("### Como será a experiência?")
-            for aviso in dados["sensoriais"]:
-                st.info(aviso)
-            st.warning(dados["cuidado"])
-            st.markdown("### Materiais")
-            for material in dados["materiais"]:
-                st.write("☐ " + material)
-            st.markdown("### Passo a passo")
-            for i, passo in enumerate(dados["passos"], 1):
-                st.write(f"**{i}.** {passo}")
-        elif etapa == 2:
-            st.markdown("## 3. 👀 O que aconteceu?")
-            st.caption("Escreva sua resposta ou abra a ajuda embaixo da pergunta para escolher uma frase pronta.")
-
-            pendente = st.session_state.get("texto_pendente")
-            if pendente:
-                idx_dest, novo_texto = pendente
-                st.session_state[f"texto_observacao_{idx_dest}"] = novo_texto
-                st.session_state.texto_pendente = None
-
-            observacoes_dict = {}
-            opcoes_lista = dados.get("opcoes_observacoes", [])
-
-            for idx, pergunta in enumerate(dados["observacoes"]):
-                st.markdown(f"**{idx + 1}. {pergunta}**")
-                speak(pergunta)
-                chave_caixa = f"texto_observacao_{idx}"
-                valor = st.text_area(
-                    f"Resposta para a pergunta {idx + 1}:",
-                    placeholder="Escreva aqui o que você observou...",
-                    height=100,
-                    key=chave_caixa,
-                    label_visibility="collapsed"
-                )
-                observacoes_dict[pergunta] = valor
-
-                frases_pergunta = opcoes_lista[idx] if idx < len(opcoes_lista) else []
-                with st.expander(f"💡 Precisa de ajuda na pergunta {idx + 1}? Escolha uma resposta pronta"):
-                    for opt_i, frase_pronta in enumerate(frases_pergunta):
-                        if st.button(f"✅ {frase_pronta}", key=f"frase_{idx}_{opt_i}", use_container_width=True):
-                            st.session_state.texto_pendente = (idx, frase_pronta)
-                            st.rerun()
-
-                    if valor.strip():
-                        if st.button(f"✨ Organizar minha frase com IA (Pergunta {idx + 1})", key=f"melhorar_{idx}", use_container_width=True):
-                            with st.spinner("Organizando sua resposta..."):
-                                frase_ok, err_melhoria = melhorar_resposta_ia(pergunta, valor.strip(), dados["titulo"])
-                            if err_melhoria:
-                                st.warning(err_melhoria)
-                            else:
-                                st.session_state.texto_pendente = (idx, frase_ok)
-                                st.rerun()
-
-            respostas["observacoes"] = observacoes_dict
-            respostas["observacao"] = "\n".join(
-                f"{perg}: {resp}" for perg, resp in observacoes_dict.items() if resp.strip()
-            )
-
-            st.divider()
-            foto = st.file_uploader("📷 Envie uma foto ou desenho do experimento",
-                                    type=["png", "jpg", "jpeg"], key="foto_experimento")
-            if foto:
-                st.image(foto, caption="Registro visual do experimento", use_container_width=True)
-                raw_img = foto.getvalue()
-                st.session_state.foto_nome = foto.name
-                st.session_state.foto_mime = foto.type or "image/jpeg"
-                st.session_state.foto_base64 = base64.b64encode(raw_img).decode("ascii")
-            audio = st.audio_input("🎙️ Grave um áudio contando o que observou", key="audio_observacao")
-            if audio:
-                st.audio(audio)
-                st.session_state.audio_bytes = audio.getvalue()
-        else:
-            st.markdown("## 4. 💡 O que descobrimos!")
-            explicacao = dados["curta"] if nivel == "Ainda não leio" else dados["explicacao"]
-            st.success(explicacao)
-            speak("O que descobrimos? " + explicacao)
-            respostas["descoberta"] = st.text_area("O que você aprendeu?",
-                placeholder="Eu descobri que...", height=110, key="texto_descoberta")
-            st.markdown("### Como foi sua aprendizagem?")
-            enunciado = "Você entendeu por que isso acontece?"
-            st.write(enunciado); speak(enunciado)
-            respostas["autoavaliacao"] = st.radio("Escolha uma opção:",
-                ["Sim", "Mais ou menos", "Ainda tenho dúvidas"], key="autoavaliacao")
-
-        st.divider()
-        st.caption("Como você se sentiu nesta etapa?")
-        reacoes[etapa] = st.radio("Escolha uma reação:", labels_reacao,
-                                  horizontal=False, key=f"reacao_{etapa}",
-                                  label_visibility="collapsed")
-        if reacoes[etapa] == "🆘 Preciso de ajuda":
-            st.warning("Seu professor poderá ver que você precisa de ajuda.")
-
-        c1, c2 = st.columns(2)
-        with c1:
-            if etapa > 0 and st.button("← VOLTAR", use_container_width=True):
-                st.session_state.etapa -= 1
-                st.rerun()
-        with c2:
-            if etapa < 3 and st.button("PRÓXIMO →", use_container_width=True):
-                st.session_state.etapa += 1
-                st.rerun()
-
-        if etapa == 3:
-            st.divider()
-            if st.button("🏁 CONCLUIR E ENVIAR RESPOSTAS", use_container_width=True, type="primary"):
-                if not st.session_state.get("aluno_nome", "").strip() or not st.session_state.get("aluno_turma", "").strip():
-                    st.error("Precisamos do nome completo e da turma para enviar.")
-                else:
-                    registro = {
-                        "id": st.session_state.atividade_id,
-                        "nome": st.session_state.aluno_nome.strip(),
-                        "turma": st.session_state.aluno_turma.strip(),
-                        "data_atividade": str(st.session_state.data_atividade),
-                        "investigacao": st.session_state.investigacao,
-                        "titulo": dados["titulo"],
-                        "nivel_leitura": nivel,
-                        "respostas": respostas,
-                        "reacoes": reacoes,
-                        "foto_nome": st.session_state.get("foto_nome"),
-                        "foto_mime": st.session_state.get("foto_mime"),
-                        "foto_base64": st.session_state.get("foto_base64"),
-                        "audio_presente": bool(st.session_state.get("audio_bytes")),
-                        "status": "Concluída",
-                        "etapa_atual": 4,
-                        "iniciada_em": st.session_state.get("iniciada_em"),
-                        "atualizado_em": datetime.now().isoformat(timespec="seconds"),
-                        "feedback_professor": "",
-                        "missao_extra": ""
-                    }
-                    if save_submission(registro):
-                        st.session_state.registro_final = registro
-                        st.session_state.concluida = True
-                        st.success("Atividade enviada com suas respostas e foto! Parabéns, Pequeno Cientista!")
-                        st.balloons()
-
-        if st.session_state.get("concluida") and st.session_state.get("registro_final"):
-            registro = dict(st.session_state.registro_final)
-            if st.session_state.get("atividade_id") and supabase:
-                try:
-                    atual = supabase.table("respostas_alunos").select("*").eq("id", st.session_state.atividade_id).limit(1).execute()
-                    if atual.data:
-                        registro.update(atual.data[0])
-                except Exception:
-                    pass
-            st.divider()
-            st.title("🏅 Pequeno Cientista!")
-            st.success("Sua investigação foi concluída e enviada junto com o que você escreveu e anexou.")
-            exibir_resumo_bonito(registro)
-            html_resumo = montar_html_resumo(registro)
-            st.download_button(
-                "⬇️ Baixar atividade completa (com foto)",
-                data=html_resumo.encode("utf-8"),
-                file_name="resumo_pequeno_cientista.html",
-                mime="text/html",
-                use_container_width=True
-            )
-
-        # Mensagens do professor para o aluno
-        if st.session_state.get("atividade_id") and supabase:
-            try:
-                atual = supabase.table("respostas_alunos").select("*").eq("id", st.session_state.atividade_id).limit(1).execute()
-                if atual.data:
-                    item = atual.data[0]
-                    if item.get("feedback_professor"):
-                        st.info("💬 Retorno do professor: " + item["feedback_professor"])
-                    if item.get("missao_extra"):
-                        st.success("🚀 Sua missão extra: " + item["missao_extra"])
-            except Exception:
-                pass
-
-elif modo == "👩‍🏫 Área do professor":
-    st.title("👩‍🏫 Painel do professor")
-    st.write("Acompanhe as atividades enviadas e identifique quem sinalizou que precisa de ajuda.")
-    senha_configurada = st.secrets.get("SENHA_PROFESSOR", os.getenv("SENHA_PROFESSOR", ""))
-    if not senha_configurada:
-        st.warning("Configure SENHA_PROFESSOR nos Secrets do Streamlit antes de usar este painel com alunos.")
-        senha = st.text_input("Senha do professor", type="password")
-        autenticado = False
-    else:
-        senha = st.text_input("Senha do professor", type="password")
-        autenticado = senha == senha_configurada
-    if autenticado:
-        if not supabase:
-            st.warning("Modo de demonstração: sem Supabase, só aparecem registros desta sessão. Para acompanhar vários alunos em tempo real, configure o banco compartilhado.")
-        registros = load_records()
-        if not registros:
-            st.info("Ainda não há atividades enviadas.")
-        else:
-            filtro_rapido = st.radio(
-                "Visão rápida:",
-                ["Todos", "Precisam de ajuda", "Sem retorno enviado"],
-                horizontal=True,
-                key="filtro_professor"
-            )
-            registros_filtrados = []
-            for r in registros:
-                reacoes_r = r.get("reacoes") or {}
-                precisa_r = any("Preciso de ajuda" in str(v) for v in reacoes_r.values())
-                sem_retorno_r = not (r.get("feedback_professor") or "").strip() and not (r.get("missao_extra") or "").strip()
-                if filtro_rapido == "Precisam de ajuda" and not precisa_r:
-                    continue
-                if filtro_rapido == "Sem retorno enviado" and not sem_retorno_r:
-                    continue
-                registros_filtrados.append(r)
-
-            st.metric("Atividades exibidas", len(registros_filtrados))
-            if not registros_filtrados:
-                st.info("Nenhuma atividade corresponde a esse filtro.")
-            for reg in registros_filtrados:
-                reacoes = reg.get("reacoes") or {}
-                precisa = any("Preciso de ajuda" in str(v) for v in reacoes.values())
-                data_br = formatar_data_br(reg.get("data_atividade", ""))
-                titulo = f'{"🆘 " if precisa else ""}{reg.get("nome","Aluno")} — {reg.get("turma","")} — {data_br}'
-                with st.expander(titulo):
-                    if precisa:
-                        st.error("Este aluno marcou 'Preciso de ajuda' em pelo menos uma etapa.")
-                    exibir_resumo_bonito(reg)
-                    if reg.get("audio_presente") and st.session_state.get("atividade_id") == reg.get("id") and st.session_state.get("audio_bytes"):
-                        st.audio(st.session_state.audio_bytes)
-                    feedback = st.text_area("Enviar retorno em texto", value=reg.get("feedback_professor") or "", key=f"feedback_{reg.get('id')}")
-                    missao = st.text_area("Liberar missão extra", value=reg.get("missao_extra") or "", key=f"missao_{reg.get('id')}",
-                                          placeholder="Ex.: O que aconteceria se colocássemos menos açúcar?")
-                    if st.button("Enviar retorno e missão", key=f"enviar_{reg.get('id')}"):
-                        if update_record(reg.get("id"), {
-                            "feedback_professor": feedback,
-                            "missao_extra": missao,
-                            "atualizado_em": datetime.now().isoformat(timespec="seconds")
-                        }):
-                            st.success("Retorno atualizado.")
-                            st.rerun()
-            st.caption("Use o botão de atualizar do navegador para consultar novos envios.")
-    elif senha:
-        st.error("Senha incorreta.")
-
-st.divider()
-st.caption("Cientista de Bolso | Aprender Ciências investigando.")
+                st.session_state.iniciada_em = datetime.
