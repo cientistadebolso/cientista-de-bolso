@@ -1981,6 +1981,17 @@ elif modo == "👩‍🏫 Área do professor":
 
             exibir_resumo_bonito(reg_escolhido, mostrar_registro_ajuda=True)
 
+            html_prof = montar_html_resumo(reg_escolhido)
+            nome_arq = re.sub(r"[^a-zA-Z0-9_-]+", "_", (reg_escolhido.get("nome") or "aluno").strip().lower())
+            st.download_button(
+                "🖨️ Baixar ficha para imprimir (HTML)",
+                data=html_prof.encode("utf-8"),
+                file_name=f"ficha_{nome_arq}.html",
+                mime="text/html",
+                key=f"baixar_prof_{reg_escolhido.get('id')}",
+                use_container_width=True
+            )
+
             feedback = st.text_area(
                 "Enviar retorno em texto",
                 value=reg_escolhido.get("feedback_professor") or "",
