@@ -19,12 +19,10 @@ st.set_page_config(page_title="Cientista de Bolso", page_icon="🔬", layout="ce
 
 st.markdown("""
 <style>
-/* Fundo branco puro para contraste máximo */
 .stApp {
     background-color: #FFFFFF;
 }
 
-/* Títulos bem grandes e em preto puro */
 h1 {
     color: #000000 !important;
     font-size: 38px !important;
@@ -43,7 +41,6 @@ h3 {
     font-weight: 700 !important;
 }
 
-/* Textos, perguntas e listas bem maiores e escuros */
 p, label, li, .stMarkdown {
     color: #000000 !important;
     font-size: 22px !important;
@@ -51,7 +48,6 @@ p, label, li, .stMarkdown {
     font-weight: 500 !important;
 }
 
-/* Botões grandes, escuros e fáceis de tocar no celular */
 .stButton>button {
     min-height: 58px !important;
     border-radius: 14px !important;
@@ -68,7 +64,6 @@ p, label, li, .stMarkdown {
     border-color: #000000 !important;
 }
 
-/* Caixas onde a criança digita */
 .stTextInput input, .stTextArea textarea {
     font-size: 22px !important;
     color: #000000 !important;
@@ -78,7 +73,6 @@ p, label, li, .stMarkdown {
     padding: 12px !important;
 }
 
-/* Opções de múltipla escolha (bolinhas) */
 .stRadio label {
     font-size: 22px !important;
     color: #000000 !important;
@@ -92,14 +86,12 @@ p, label, li, .stMarkdown {
     margin-bottom: 10px !important;
 }
 
-/* Área de enviar foto */
 div[data-testid="stFileUploader"] {
     border: 2px dashed #000000 !important;
     border-radius: 12px !important;
     padding: 10px !important;
 }
 
-/* Cartão de resumo estilo atividade escolar */
 .ficha-atividade {
     background-color: #FFFFFF;
     border: 2px solid #111111;
@@ -143,14 +135,6 @@ div[data-testid="stFileUploader"] {
 
 # ---------- Tutorial visual em etapas (lento e detalhado) ----------
 def construir_player_tutorial(cenas, legenda_geral=""):
-    """
-    Constrói um player visual animado estilo tutorial em vídeo lento,
-    com cenas em etapas, barra de progresso e botões de pausar/avançar/repetir.
-    Cada cena em `cenas` deve ter:
-      - "titulo": título curto da etapa do tutorial
-      - "fala": explicação simples em voz alta/texto do que está acontecendo
-      - "svg": código <svg viewBox="0 0 600 260" ...> animado devagar
-    """
     cenas_json = json.dumps(cenas, ensure_ascii=False)
     legenda_safe = json.dumps(legenda_geral, ensure_ascii=False)
     return f"""
@@ -269,14 +253,14 @@ document.getElementById("legendaGeral").innerText = {legenda_safe};
 
 let indiceAtual = 0;
 let pausado = false;
-const duracaoCenaMs = 14000; // 14 segundos por cena para ir bem devagar
+const duracaoCenaMs = 14000;
 let tempoDecorrido = 0;
 let ultimoTick = Date.now();
 
 function renderizarCena() {{
   const cena = cenas[indiceAtual];
   document.getElementById("badgeCena").innerText =
-    `Passo ${{indiceAtual + 1}} de ${{cenas.length}}:${{cena.titulo}}`;
+    `Passo ${{indiceAtual + 1}} de ${{cenas.length}}: ${{cena.titulo}}`;
   document.getElementById("telaAnimacao").innerHTML = cena.svg;
   document.getElementById("narracaoCaixa").innerHTML =
     `<strong>O que acontece agora:</strong> ${{cena.fala}}`;
@@ -356,7 +340,6 @@ CENAS_PAO = [
           <rect x="0" y="185" width="600" height="55" fill="#D7CCC8"/>
           <rect x="235" y="65" width="130" height="120" rx="14" fill="#E1F5FE" fill-opacity="0.7" stroke="#0277BD" stroke-width="4"/>
           <rect x="240" y="128" width="120" height="53" rx="8" fill="#B3E5FC"/>
-          <!-- Colher mexendo devagar -->
           <g>
             <line x1="275" y1="35" x2="310" y2="150" stroke="#78909C" stroke-width="6" stroke-linecap="round"/>
             <ellipse cx="314" cy="156" rx="12" ry="7" fill="#B0BEC5" stroke="#455A64" stroke-width="2"/>
@@ -375,7 +358,6 @@ CENAS_PAO = [
           <rect x="0" y="185" width="600" height="55" fill="#D7CCC8"/>
           <rect x="235" y="65" width="130" height="120" rx="14" fill="#E1F5FE" fill-opacity="0.7" stroke="#0277BD" stroke-width="4"/>
           <rect x="240" y="128" width="120" height="53" rx="8" fill="#FFE0B2"/>
-          <!-- Grãozinhos de fermento caindo devagar -->
           <circle cx="285" cy="30" r="5" fill="#8D6E63">
             <animate attributeName="cy" values="25;145" dur="5s" repeatCount="indefinite"/>
           </circle>
@@ -582,8 +564,7 @@ CENAS_SOL_SOMBRA = [
     }
 ]
 
-def cenas_padrao_para_tema(titulo_tema="", passos=None):
-    """Monta 3 cenas lentas de tutorial caso a IA não retorne cenas prontas."""
+def cenas_padrao_para_tema(passos=None):
     passos_lista = passos or []
     p1 = passos_lista[0] if len(passos_lista) > 0 else "Separamos os materiais com cuidado e atenção."
     p2 = passos_lista[1] if len(passos_lista) > 1 else "Fazemos o teste passo a passo observando o que muda."
@@ -715,7 +696,6 @@ investigacoes = {
 }
 
 def formatar_data_br(valor_data):
-    """Formata datas YYYY-MM-DD ou date em DD/MM/AAAA."""
     if not valor_data:
         return ""
     if isinstance(valor_data, date):
@@ -734,7 +714,6 @@ def get_gemini_key():
         return os.getenv("GEMINI_API_KEY", "").strip()
 
 def chamar_gemini_json(prompt, temperatura=0.4):
-    """Chama a API do Gemini tentando os modelos disponíveis e devolve JSON."""
     api_key = get_gemini_key()
     if not api_key:
         return None, "Configure GEMINI_API_KEY nos Secrets do Streamlit para ativar a Inteligência Artificial."
@@ -797,7 +776,6 @@ def chamar_gemini_json(prompt, temperatura=0.4):
         return None, f"Não foi possível interpretar a resposta da Inteligência Artificial: {exc}"
 
 def limpar_svg_cena(svg_str):
-    """Limpa e padroniza um SVG individual para uma cena do tutorial."""
     if not svg_str:
         return ""
     match = re.search(r"<svg\b.*?</svg>", svg_str, flags=re.DOTALL | re.IGNORECASE)
@@ -817,7 +795,6 @@ def limpar_svg_cena(svg_str):
     return limpo
 
 def obter_cenas_tutorial(dados_dict):
-    """Retorna uma lista de 3 a 4 cenas passo a passo para qualquer investigação."""
     titulo = (dados_dict.get("titulo") or "").strip()
     passos = dados_dict.get("passos") or []
 
@@ -831,7 +808,7 @@ def obter_cenas_tutorial(dados_dict):
     cenas_ia = dados_dict.get("cenas_ia")
     if isinstance(cenas_ia, list) and len(cenas_ia) >= 2:
         validadas = []
-        fallback_cenas = cenas_padrao_para_tema(titulo, passos)
+        fallback_cenas = cenas_padrao_para_tema(passos)
         for idx, item in enumerate(cenas_ia[:4]):
             if not isinstance(item, dict):
                 continue
@@ -846,10 +823,9 @@ def obter_cenas_tutorial(dados_dict):
         if len(validadas) >= 2:
             return validadas
 
-    return cenas_padrao_para_tema(titulo, passos)
+    return cenas_padrao_para_tema(passos)
 
 def gerar_investigacao_ia(pergunta_usuario):
-    """Gera automaticamente uma investigação completa + alternativas de resposta + cenas de tutorial."""
     prompt = f"""
 Você é um professor de Ciências para crianças e educação inclusiva.
 Crie uma investigação científica simples, segura e acessível para responder à seguinte pergunta de uma criança:
@@ -944,7 +920,6 @@ Regras importantes:
     return dados_gerados, None
 
 def melhorar_resposta_ia(pergunta, rascunho_aluno, titulo_investigacao):
-    """Ajuda a criança a transformar um rascunho curto em uma frase completa e clara."""
     prompt = f"""
 Você é um professor de Ciências apoiando uma criança na escrita do relatório de investigação "{titulo_investigacao}".
 Pergunta: "{pergunta}"
@@ -963,13 +938,11 @@ Responda EXCLUSIVAMENTE em JSON válido:
     return frase, None
 
 def exibir_desenho(dados_dict):
-    """Exibe o tutorial visual animado em etapas com controles lentos e narrados."""
     legenda = (dados_dict.get("legenda_imagem") or "Tutorial visual em etapas: acompanhe devagar cada passo").strip()
     cenas = obter_cenas_tutorial(dados_dict)
     components.html(construir_player_tutorial(cenas, legenda), height=495)
 
 def montar_html_resumo(registro):
-    """Gera um documento HTML organizado estilo atividade escolar com emblema, foto e retorno."""
     respostas = registro.get("respostas") or {}
     reacoes = registro.get("reacoes") or {}
     obs_dict = respostas.get("observacoes") or {}
@@ -1095,7 +1068,6 @@ def montar_html_resumo(registro):
 </html>"""
 
 def exibir_resumo_bonito(registro):
-    """Renderiza o resumo formatado estilo atividade escolar, sem cara de código."""
     respostas = registro.get("respostas") or {}
     reacoes = registro.get("reacoes") or {}
     obs_dict = respostas.get("observacoes") or {}
@@ -1186,7 +1158,6 @@ def exibir_resumo_bonito(registro):
     st.markdown('</div>', unsafe_allow_html=True)
 
 def get_supabase():
-    """Conecta se os segredos do Supabase estiverem configurados."""
     try:
         from supabase import create_client
         url = st.secrets.get("SUPABASE_URL", os.getenv("SUPABASE_URL"))
@@ -1311,4 +1282,282 @@ if modo == "👧 Área do aluno":
                 st.session_state.foto_base64 = None
                 st.session_state.foto_mime = None
                 st.session_state.audio_bytes = None
-                st.session_state.iniciada_em = datetime.
+                st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
+                st.session_state.concluida = False
+                st.rerun()
+        else:
+            st.session_state.atividade_id = str(uuid.uuid4())
+            st.session_state.investigacao = chave
+            st.session_state.dados_ia = None
+            st.session_state.etapa = 0
+            st.session_state.respostas = {}
+            st.session_state.reacoes = {}
+            st.session_state.texto_pendente = None
+            st.session_state.foto_nome = None
+            st.session_state.foto_base64 = None
+            st.session_state.foto_mime = None
+            st.session_state.audio_bytes = None
+            st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
+            st.session_state.concluida = False
+            st.rerun()
+
+    if st.session_state.get("investigacao"):
+        if st.session_state.investigacao == "ia" and st.session_state.get("dados_ia"):
+            dados = st.session_state.dados_ia
+        else:
+            dados = investigacoes[st.session_state.investigacao]
+
+        etapa = st.session_state.get("etapa", 0)
+        st.divider()
+        st.subheader(f'{dados["emoji"]} {dados["titulo"]}')
+        st.progress((etapa + 1) / 4, text=f"Etapa {etapa + 1} de 4")
+
+        respostas = st.session_state.setdefault("respostas", {})
+        reacoes = st.session_state.setdefault("reacoes", {})
+        labels_reacao = ["😍 Achei muito legal", "🤔 Fiquei curioso", "🆘 Preciso de ajuda"]
+
+        if etapa == 0:
+            st.markdown("## 1. 💭 Eu acho que...")
+            enunciado = "O que você acha que vai acontecer?"
+            st.write(enunciado); speak(enunciado)
+            respostas["hipotese"] = st.radio("Escolha sua ideia:", dados["hipoteses"], key="resp_hipotese")
+        elif etapa == 1:
+            st.markdown("## 2. 🧪 Vamos testar!")
+            enunciado = "Antes de começar, vamos conhecer a experiência passo a passo."
+            st.write(enunciado); speak(enunciado)
+            exibir_desenho(dados)
+            st.markdown("### Como será a experiência?")
+            for aviso in dados["sensoriais"]:
+                st.info(aviso)
+            st.warning(dados["cuidado"])
+            st.markdown("### Materiais")
+            for material in dados["materiais"]:
+                st.write("☐ " + material)
+            st.markdown("### Passo a passo")
+            for i, passo in enumerate(dados["passos"], 1):
+                st.write(f"**{i}.** {passo}")
+        elif etapa == 2:
+            st.markdown("## 3. 👀 O que aconteceu?")
+            st.caption("Escreva sua resposta ou abra a ajuda embaixo da pergunta para escolher uma frase pronta.")
+
+            pendente = st.session_state.get("texto_pendente")
+            if pendente:
+                idx_dest, novo_texto = pendente
+                st.session_state[f"texto_observacao_{idx_dest}"] = novo_texto
+                st.session_state.texto_pendente = None
+
+            observacoes_dict = {}
+            opcoes_lista = dados.get("opcoes_observacoes", [])
+
+            for idx, pergunta in enumerate(dados["observacoes"]):
+                st.markdown(f"**{idx + 1}. {pergunta}**")
+                speak(pergunta)
+                chave_caixa = f"texto_observacao_{idx}"
+                valor = st.text_area(
+                    f"Resposta para a pergunta {idx + 1}:",
+                    placeholder="Escreva aqui o que você observou...",
+                    height=100,
+                    key=chave_caixa,
+                    label_visibility="collapsed"
+                )
+                observacoes_dict[pergunta] = valor
+
+                frases_pergunta = opcoes_lista[idx] if idx < len(opcoes_lista) else []
+                with st.expander(f"💡 Precisa de ajuda na pergunta {idx + 1}? Escolha uma resposta pronta"):
+                    for opt_i, frase_pronta in enumerate(frases_pergunta):
+                        if st.button(f"✅ {frase_pronta}", key=f"frase_{idx}_{opt_i}", use_container_width=True):
+                            st.session_state.texto_pendente = (idx, frase_pronta)
+                            st.rerun()
+
+                    if valor.strip():
+                        if st.button(f"✨ Organizar minha frase com IA (Pergunta {idx + 1})", key=f"melhorar_{idx}", use_container_width=True):
+                            with st.spinner("Organizando sua resposta..."):
+                                frase_ok, err_melhoria = melhorar_resposta_ia(pergunta, valor.strip(), dados["titulo"])
+                            if err_melhoria:
+                                st.warning(err_melhoria)
+                            else:
+                                st.session_state.texto_pendente = (idx, frase_ok)
+                                st.rerun()
+
+            respostas["observacoes"] = observacoes_dict
+            respostas["observacao"] = "\n".join(
+                f"{perg}: {resp}" for perg, resp in observacoes_dict.items() if resp.strip()
+            )
+
+            st.divider()
+            foto = st.file_uploader("📷 Envie uma foto ou desenho do experimento",
+                                    type=["png", "jpg", "jpeg"], key="foto_experimento")
+            if foto:
+                st.image(foto, caption="Registro visual do experimento", use_container_width=True)
+                raw_img = foto.getvalue()
+                st.session_state.foto_nome = foto.name
+                st.session_state.foto_mime = foto.type or "image/jpeg"
+                st.session_state.foto_base64 = base64.b64encode(raw_img).decode("ascii")
+            audio = st.audio_input("🎙️ Grave um áudio contando o que observou", key="audio_observacao")
+            if audio:
+                st.audio(audio)
+                st.session_state.audio_bytes = audio.getvalue()
+        else:
+            st.markdown("## 4. 💡 O que descobrimos!")
+            explicacao = dados["curta"] if nivel == "Ainda não leio" else dados["explicacao"]
+            st.success(explicacao)
+            speak("O que descobrimos? " + explicacao)
+            respostas["descoberta"] = st.text_area("O que você aprendeu?",
+                placeholder="Eu descobri que...", height=110, key="texto_descoberta")
+            st.markdown("### Como foi sua aprendizagem?")
+            enunciado = "Você entendeu por que isso acontece?"
+            st.write(enunciado); speak(enunciado)
+            respostas["autoavaliacao"] = st.radio("Escolha uma opção:",
+                ["Sim", "Mais ou menos", "Ainda tenho dúvidas"], key="autoavaliacao")
+
+        st.divider()
+        st.caption("Como você se sentiu nesta etapa?")
+        reacoes[etapa] = st.radio("Escolha uma reação:", labels_reacao,
+                                  horizontal=False, key=f"reacao_{etapa}",
+                                  label_visibility="collapsed")
+        if reacoes[etapa] == "🆘 Preciso de ajuda":
+            st.warning("Seu professor poderá ver que você precisa de ajuda.")
+
+        c1, c2 = st.columns(2)
+        with c1:
+            if etapa > 0 and st.button("← VOLTAR", use_container_width=True):
+                st.session_state.etapa -= 1
+                st.rerun()
+        with c2:
+            if etapa < 3 and st.button("PRÓXIMO →", use_container_width=True):
+                st.session_state.etapa += 1
+                st.rerun()
+
+        if etapa == 3:
+            st.divider()
+            if st.button("🏁 CONCLUIR E ENVIAR RESPOSTAS", use_container_width=True, type="primary"):
+                if not st.session_state.get("aluno_nome", "").strip() or not st.session_state.get("aluno_turma", "").strip():
+                    st.error("Precisamos do nome completo e da turma para enviar.")
+                else:
+                    registro = {
+                        "id": st.session_state.atividade_id,
+                        "nome": st.session_state.aluno_nome.strip(),
+                        "turma": st.session_state.aluno_turma.strip(),
+                        "data_atividade": str(st.session_state.data_atividade),
+                        "investigacao": st.session_state.investigacao,
+                        "titulo": dados["titulo"],
+                        "nivel_leitura": nivel,
+                        "respostas": respostas,
+                        "reacoes": reacoes,
+                        "foto_nome": st.session_state.get("foto_nome"),
+                        "foto_mime": st.session_state.get("foto_mime"),
+                        "foto_base64": st.session_state.get("foto_base64"),
+                        "audio_presente": bool(st.session_state.get("audio_bytes")),
+                        "status": "Concluída",
+                        "etapa_atual": 4,
+                        "iniciada_em": st.session_state.get("iniciada_em"),
+                        "atualizado_em": datetime.now().isoformat(timespec="seconds"),
+                        "feedback_professor": "",
+                        "missao_extra": ""
+                    }
+                    if save_submission(registro):
+                        st.session_state.registro_final = registro
+                        st.session_state.concluida = True
+                        st.success("Atividade enviada com suas respostas e foto! Parabéns, Pequeno Cientista!")
+                        st.balloons()
+
+        if st.session_state.get("concluida") and st.session_state.get("registro_final"):
+            registro = dict(st.session_state.registro_final)
+            if st.session_state.get("atividade_id") and supabase:
+                try:
+                    atual = supabase.table("respostas_alunos").select("*").eq("id", st.session_state.atividade_id).limit(1).execute()
+                    if atual.data:
+                        registro.update(atual.data[0])
+                except Exception:
+                    pass
+            st.divider()
+            st.title("🏅 Pequeno Cientista!")
+            st.success("Sua investigação foi concluída e enviada junto com o que você escreveu e anexou.")
+            exibir_resumo_bonito(registro)
+            html_resumo = montar_html_resumo(registro)
+            st.download_button(
+                "⬇️ Baixar atividade completa (com foto)",
+                data=html_resumo.encode("utf-8"),
+                file_name="resumo_pequeno_cientista.html",
+                mime="text/html",
+                use_container_width=True
+            )
+
+        if st.session_state.get("atividade_id") and supabase:
+            try:
+                atual = supabase.table("respostas_alunos").select("*").eq("id", st.session_state.atividade_id).limit(1).execute()
+                if atual.data:
+                    item = atual.data[0]
+                    if item.get("feedback_professor"):
+                        st.info("💬 Retorno do professor: " + item["feedback_professor"])
+                    if item.get("missao_extra"):
+                        st.success("🚀 Sua missão extra: " + item["missao_extra"])
+            except Exception:
+                pass
+
+elif modo == "👩‍🏫 Área do professor":
+    st.title("👩‍🏫 Painel do professor")
+    st.write("Acompanhe as atividades enviadas e identifique quem sinalizou que precisa de ajuda.")
+    senha_configurada = st.secrets.get("SENHA_PROFESSOR", os.getenv("SENHA_PROFESSOR", ""))
+    if not senha_configurada:
+        st.warning("Configure SENHA_PROFESSOR nos Secrets do Streamlit antes de usar este painel com alunos.")
+        senha = st.text_input("Senha do professor", type="password")
+        autenticado = False
+    else:
+        senha = st.text_input("Senha do professor", type="password")
+        autenticado = senha == senha_configurada
+    if autenticado:
+        if not supabase:
+            st.warning("Modo de demonstração: sem Supabase, só aparecem registros desta sessão. Para acompanhar vários alunos em tempo real, configure o banco compartilhado.")
+        registros = load_records()
+        if not registros:
+            st.info("Ainda não há atividades enviadas.")
+        else:
+            filtro_rapido = st.radio(
+                "Visão rápida:",
+                ["Todos", "Precisam de ajuda", "Sem retorno enviado"],
+                horizontal=True,
+                key="filtro_professor"
+            )
+            registros_filtrados = []
+            for r in registros:
+                reacoes_r = r.get("reacoes") or {}
+                precisa_r = any("Preciso de ajuda" in str(v) for v in reacoes_r.values())
+                sem_retorno_r = not (r.get("feedback_professor") or "").strip() and not (r.get("missao_extra") or "").strip()
+                if filtro_rapido == "Precisam de ajuda" and not precisa_r:
+                    continue
+                if filtro_rapido == "Sem retorno enviado" and not sem_retorno_r:
+                    continue
+                registros_filtrados.append(r)
+
+            st.metric("Atividades exibidas", len(registros_filtrados))
+            if not registros_filtrados:
+                st.info("Nenhuma atividade corresponde a esse filtro.")
+            for reg in registros_filtrados:
+                reacoes = reg.get("reacoes") or {}
+                precisa = any("Preciso de ajuda" in str(v) for v in reacoes.values())
+                data_br = formatar_data_br(reg.get("data_atividade", ""))
+                titulo = f'{"🆘 " if precisa else ""}{reg.get("nome","Aluno")} — {reg.get("turma","")} — {data_br}'
+                with st.expander(titulo):
+                    if precisa:
+                        st.error("Este aluno marcou 'Preciso de ajuda' em pelo menos uma etapa.")
+                    exibir_resumo_bonito(reg)
+                    if reg.get("audio_presente") and st.session_state.get("atividade_id") == reg.get("id") and st.session_state.get("audio_bytes"):
+                        st.audio(st.session_state.audio_bytes)
+                    feedback = st.text_area("Enviar retorno em texto", value=reg.get("feedback_professor") or "", key=f"feedback_{reg.get('id')}")
+                    missao = st.text_area("Liberar missão extra", value=reg.get("missao_extra") or "", key=f"missao_{reg.get('id')}",
+                                          placeholder="Ex.: O que aconteceria se colocássemos menos açúcar?")
+                    if st.button("Enviar retorno e missão", key=f"enviar_{reg.get('id')}"):
+                        if update_record(reg.get("id"), {
+                            "feedback_professor": feedback,
+                            "missao_extra": missao,
+                            "atualizado_em": datetime.now().isoformat(timespec="seconds")
+                        }):
+                            st.success("Retorno atualizado.")
+                            st.rerun()
+            st.caption("Use o botão de atualizar do navegador para consultar novos envios.")
+    elif senha:
+        st.error("Senha incorreta.")
+
+st.divider()
+st.caption("Cientista de Bolso | Aprender Ciências investigando.")
