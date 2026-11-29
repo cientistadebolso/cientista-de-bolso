@@ -17,6 +17,8 @@ from datetime import date, datetime
 
 st.set_page_config(page_title="Cientista de Bolso", page_icon="🔬", layout="centered")
 
+CONFIG_RECORD_ID = "__config_professor__"
+
 st.markdown("""
 <style>
 .stApp {
@@ -966,6 +968,16 @@ def resumir_uso_ajuda(registro):
         partes.append(f"Pergunta {num}: {tipos} ({vezes}x)")
     return True, " • ".join(partes)
 
+def obter_audio_bytes(registro):
+    if registro.get("audio_base64"):
+        try:
+            return base64.b64decode(registro["audio_base64"]), registro.get("audio_mime") or "audio/wav"
+        except Exception:
+            pass
+    if st.session_state.get("atividade_id") == registro.get("id") and st.session_state.get("audio_bytes"):
+        return st.session_state.get("audio_bytes"), st.session_state.get("audio_mime") or "audio/wav"
+    return None, None
+
 def montar_html_resumo(registro):
     respostas = registro.get("respostas") or {}
     reacoes = registro.get("reacoes") or {}
@@ -998,8 +1010,17 @@ def montar_html_resumo(registro):
         val = reacoes.get(k, reacoes.get(int(k), "—"))
         reacoes_html += f"<li><strong>{etapas_nomes[k]}:</strong> {val}</li>"
 
+    audio_bytes, audio_mime = obter_audio_bytes(registro)
     audio_html = ""
-    if registro.get("audio_presente"):
+    if audio_bytes:
+        audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
+        audio_html = f"""
+        <div style="margin-top:12px;">
+            <div style="font-weight:700;color:#1B4332;margin-bottom:6px;">🎙️ Áudio de observação do aluno:</div>
+            <audio controls src="data:{audio_mime};base64,{audio_b64}" style="width:100%;max-width:480px;"></audio>
+        </div>
+        """
+    elif registro.get("audio_presente"):
         audio_html = '<div style="margin-top:10px;font-weight:700;color:#1B4332;">🎙️ Áudio de observação anexado pelo aluno.</div>'
 
     foto_html = ""
@@ -1105,6 +1126,7 @@ def exibir_resumo_bonito(registro, mostrar_registro_ajuda=True):
     obs_dict = respostas.get("observacoes") or {}
     data_br = formatar_data_br(registro.get("data_atividade", ""))
     pediu_ajuda, texto_ajuda = resumir_uso_ajuda(registro)
+    audio_bytes, audio_mime = obter_audio_bytes(registro)
 
     etapas_nomes = {
         "0": "1. Eu acho que...",
@@ -1143,7 +1165,9 @@ def exibir_resumo_bonito(registro, mostrar_registro_ajuda=True):
             st.markdown(f'<p style="margin-bottom:8px;"><strong>{perg}</strong><br>{texto_resp}</p>', unsafe_allow_html=True)
     else:
         st.write(respostas.get("observacao") or "Não respondido")
-    if registro.get("audio_presente"):
+    if audio_bytes:
+        st.audio(audio_bytes, format=audio_mime)
+    elif registro.get("audio_presente"):
         st.markdown('<p style="margin-top:8px;"><strong>🎙️ Áudio de observação:</strong> Áudio anexado pelo aluno.</p>', unsafe_allow_html=True)
     st.markdown('</div>', unsafe_allow_html=True)
 
@@ -1212,6 +1236,53 @@ def get_supabase():
 
 supabase = get_supabase()
 
+def load_config_professor():
+    padrao_modo = "Liberar respostas prontas e IA (estudo)"
+    padrao_mostrar = True
+    if supabase:
+        try:
+            res = supabase.table("respostas_alunos").select("*").eq("id", CONFIG_RECORD_ID).limit(1).execute()
+            if res.data:
+                cfg = (res.data[0].get("respostas") or {}).get("config_professor") or {}
+                modo_salvo = cfg.get("modo_ajuda_professor") or padrao_modo
+                mostrar_salvo = bool(cfg.get("mostrar_ajuda_professor", padrao_mostrar))
+                st.session_state.modo_ajuda_professor = modo_salvo
+                st.session_state.mostrar_ajuda_professor = mostrar_salvo
+                return modo_salvo, mostrar_salvo
+        except Exception:
+            pass
+    return (
+        st.session_state.get("modo_ajuda_professor", padrao_modo),
+        st.session_state.get("mostrar_ajuda_professor", padrao_mostrar),
+    )
+
+def save_config_professor(modo_ajuda, mostrar_ajuda):
+    st.session_state.modo_ajuda_professor = modo_ajuda
+    st.session_state.mostrar_ajuda_professor = mostrar_ajuda
+    if supabase:
+        try:
+            registro_cfg = {
+                "id": CONFIG_RECORD_ID,
+                "nome": "__CONFIG__",
+                "turma": "__CONFIG__",
+                "data_atividade": str(date.today()),
+                "investigacao": "config",
+                "titulo": "Configuração do Professor",
+                "respostas": {
+                    "config_professor": {
+                        "modo_ajuda_professor": modo_ajuda,
+                        "mostrar_ajuda_professor": bool(mostrar_ajuda)
+                    }
+                },
+                "status": "Configuração",
+                "atualizado_em": datetime.now().isoformat(timespec="seconds")
+            }
+            supabase.table("respostas_alunos").upsert(registro_cfg, on_conflict="id").execute()
+            return True
+        except Exception:
+            return False
+    return True
+
 def save_submission(record):
     if supabase:
         try:
@@ -1241,11 +1312,11 @@ def update_record(record_id, changes):
 def load_records():
     if supabase:
         try:
-            result = supabase.table("respostas_alunos").select("*").order("atualizado_em", desc=True).execute()
+            result = supabase.table("respostas_alunos").select("*").neq("id", CONFIG_RECORD_ID).order("atualizado_em", desc=True).execute()
             return result.data or []
         except Exception:
             st.warning("Não foi possível consultar o banco compartilhado.")
-    return st.session_state.get("envios_locais", [])
+    return [r for r in st.session_state.get("envios_locais", []) if r.get("id") != CONFIG_RECORD_ID]
 
 def speak(text):
     safe = json.dumps(text, ensure_ascii=False)
@@ -1256,9 +1327,17 @@ def speak(text):
     border-radius:12px;padding:12px 16px;font-size:18px;font-weight:700;width:100%;cursor:pointer;">
     🔊 Ouvir enunciado</button>""", height=58)
 
-# Configurações pedagógicas controladas pelo professor na sessão
-modo_ajuda_ativo = st.session_state.get("modo_ajuda_professor", "Liberar respostas prontas e IA (estudo)")
-mostrar_ajuda_no_resumo = st.session_state.get("mostrar_ajuda_professor", True)
+def limpar_investigacao_atual():
+    for chave_limpar in [
+        "atividade_id", "investigacao", "dados_ia", "etapa", "respostas",
+        "reacoes", "ajudas_usadas", "texto_pendente", "foto_nome",
+        "foto_base64", "foto_mime", "audio_bytes", "audio_mime",
+        "audio_base64", "iniciada_em", "concluida", "registro_final"
+    ]:
+        st.session_state.pop(chave_limpar, None)
+
+# Configurações pedagógicas controladas pelo professor
+modo_ajuda_ativo, mostrar_ajuda_no_resumo = load_config_professor()
 
 # ---------- Cabeçalho ----------
 st.title("🔬 Cientista de Bolso")
@@ -1324,6 +1403,7 @@ if modo == "👧 Área do aluno":
             if erro_ia:
                 st.warning(erro_ia)
             else:
+                limpar_investigacao_atual()
                 st.session_state.atividade_id = str(uuid.uuid4())
                 st.session_state.investigacao = "ia"
                 st.session_state.dados_ia = dados_ia
@@ -1331,15 +1411,11 @@ if modo == "👧 Área do aluno":
                 st.session_state.respostas = {}
                 st.session_state.reacoes = {}
                 st.session_state.ajudas_usadas = {}
-                st.session_state.texto_pendente = None
-                st.session_state.foto_nome = None
-                st.session_state.foto_base64 = None
-                st.session_state.foto_mime = None
-                st.session_state.audio_bytes = None
                 st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
                 st.session_state.concluida = False
                 st.rerun()
         else:
+            limpar_investigacao_atual()
             st.session_state.atividade_id = str(uuid.uuid4())
             st.session_state.investigacao = chave
             st.session_state.dados_ia = None
@@ -1347,11 +1423,6 @@ if modo == "👧 Área do aluno":
             st.session_state.respostas = {}
             st.session_state.reacoes = {}
             st.session_state.ajudas_usadas = {}
-            st.session_state.texto_pendente = None
-            st.session_state.foto_nome = None
-            st.session_state.foto_base64 = None
-            st.session_state.foto_mime = None
-            st.session_state.audio_bytes = None
             st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
             st.session_state.concluida = False
             st.rerun()
@@ -1376,6 +1447,9 @@ if modo == "👧 Área do aluno":
             enunciado = "O que você acha que vai acontecer?"
             st.write(enunciado); speak(enunciado)
             respostas["hipotese"] = st.radio("Escolha sua ideia:", dados["hipoteses"], key="resp_hipotese")
+            if respostas.get("hipotese"):
+                if st.button("🔊 Ouvir a ideia escolhida", key="ouvir_hipotese_btn"):
+                    speak(respostas["hipotese"])
         elif etapa == 1:
             st.markdown("## 2. 🧪 Vamos testar!")
             enunciado = "Antes de começar, vamos conhecer a experiência passo a passo."
@@ -1457,8 +1531,11 @@ if modo == "👧 Área do aluno":
                 st.session_state.foto_base64 = base64.b64encode(raw_img).decode("ascii")
             audio = st.audio_input("🎙️ Grave um áudio contando o que observou", key="audio_observacao")
             if audio:
-                st.audio(audio)
-                st.session_state.audio_bytes = audio.getvalue()
+                raw_audio = audio.getvalue()
+                st.audio(raw_audio)
+                st.session_state.audio_bytes = raw_audio
+                st.session_state.audio_mime = getattr(audio, "type", None) or "audio/wav"
+                st.session_state.audio_base64 = base64.b64encode(raw_audio).decode("ascii")
         else:
             st.markdown("## 4. 💡 O que descobrimos!")
             explicacao = dados["curta"] if nivel == "Ainda não leio" else dados["explicacao"]
@@ -1497,6 +1574,9 @@ if modo == "👧 Área do aluno":
                     st.error("Precisamos do nome completo e da turma para enviar.")
                 else:
                     respostas["ajudas_usadas"] = dict(st.session_state.get("ajudas_usadas") or {})
+                    audio_b64_final = st.session_state.get("audio_base64")
+                    if not audio_b64_final and st.session_state.get("audio_bytes"):
+                        audio_b64_final = base64.b64encode(st.session_state.get("audio_bytes")).decode("ascii")
                     registro = {
                         "id": st.session_state.atividade_id,
                         "nome": st.session_state.aluno_nome.strip(),
@@ -1510,7 +1590,9 @@ if modo == "👧 Área do aluno":
                         "foto_nome": st.session_state.get("foto_nome"),
                         "foto_mime": st.session_state.get("foto_mime"),
                         "foto_base64": st.session_state.get("foto_base64"),
-                        "audio_presente": bool(st.session_state.get("audio_bytes")),
+                        "audio_presente": bool(audio_b64_final or st.session_state.get("audio_bytes")),
+                        "audio_mime": st.session_state.get("audio_mime") or "audio/wav",
+                        "audio_base64": audio_b64_final,
                         "status": "Concluída",
                         "etapa_atual": 4,
                         "iniciada_em": st.session_state.get("iniciada_em"),
@@ -1521,7 +1603,7 @@ if modo == "👧 Área do aluno":
                     if save_submission(registro):
                         st.session_state.registro_final = registro
                         st.session_state.concluida = True
-                        st.success("Atividade enviada com suas respostas e foto! Parabéns, Pequeno Cientista!")
+                        st.success("Atividade enviada com suas respostas, foto e áudio! Parabéns, Pequeno Cientista!")
                         st.balloons()
 
         if st.session_state.get("concluida") and st.session_state.get("registro_final"):
@@ -1545,6 +1627,9 @@ if modo == "👧 Área do aluno":
                 mime="text/html",
                 use_container_width=True
             )
+            if st.button("🔄 Fazer outra investigação", use_container_width=True):
+                limpar_investigacao_atual()
+                st.rerun()
 
         if st.session_state.get("atividade_id") and supabase:
             try:
@@ -1588,8 +1673,12 @@ elif modo == "👩‍🏫 Área do professor":
                 value=mostrar_ajuda_no_resumo,
                 key="controle_mostrar_ajuda_check"
             )
-            st.session_state.modo_ajuda_professor = novo_modo_ajuda
-            st.session_state.mostrar_ajuda_professor = novo_mostrar_ajuda
+            if st.button("💾 Salvar configuração para a turma", key="btn_salvar_cfg_prof", use_container_width=True):
+                if save_config_professor(novo_modo_ajuda, novo_mostrar_ajuda):
+                    st.success("Configuração salva e aplicada para os alunos!")
+                    st.rerun()
+                else:
+                    st.warning("Não foi possível gravar no banco compartilhado; mantido na sessão atual.")
 
         if not supabase:
             st.warning("Modo de demonstração: sem Supabase, só aparecem registros desta sessão. Para acompanhar vários alunos em tempo real, configure o banco compartilhado.")
@@ -1638,8 +1727,6 @@ elif modo == "👩‍🏫 Área do professor":
                     else:
                         st.success("✍️ Respostas enviadas sem uso de frase pronta ou IA.")
                     exibir_resumo_bonito(reg, mostrar_registro_ajuda=True)
-                    if reg.get("audio_presente") and st.session_state.get("atividade_id") == reg.get("id") and st.session_state.get("audio_bytes"):
-                        st.audio(st.session_state.audio_bytes)
                     feedback = st.text_area("Enviar retorno em texto", value=reg.get("feedback_professor") or "", key=f"feedback_{reg.get('id')}")
                     missao = st.text_area("Liberar missão extra", value=reg.get("missao_extra") or "", key=f"missao_{reg.get('id')}",
                                           placeholder="Ex.: O que aconteceria se colocássemos menos açúcar?")
