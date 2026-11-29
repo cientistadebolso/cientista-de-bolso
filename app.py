@@ -1,3 +1,4 @@
+import base64
 import streamlit as st
 import streamlit.components.v1 as components
 import json
@@ -96,6 +97,38 @@ div[data-testid="stFileUploader"] {
     border: 2px dashed #000000 !important;
     border-radius: 12px !important;
     padding: 10px !important;
+}
+
+/* Cartão de resumo estilo atividade escolar */
+.ficha-atividade {
+    background-color: #FFFFFF;
+    border: 2px solid #111111;
+    border-radius: 16px;
+    padding: 22px;
+    margin-top: 12px;
+    margin-bottom: 16px;
+}
+.ficha-cabecalho {
+    border-bottom: 2px solid #E0E0E0;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+}
+.ficha-bloco {
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    background-color: #F8FAFC;
+    border-left: 5px solid #285747;
+    border-radius: 8px;
+}
+.ficha-rotulo {
+    font-weight: 800;
+    font-size: 19px;
+    color: #111111;
+    margin-bottom: 4px;
+}
+.ficha-valor {
+    font-size: 20px;
+    color: #000000;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -542,6 +575,175 @@ def exibir_desenho(dados_dict):
         height=305
     )
 
+def montar_html_resumo(registro):
+    """Gera um documento HTML organizado estilo atividade escolar com foto embutida."""
+    respostas = registro.get("respostas") or {}
+    reacoes = registro.get("reacoes") or {}
+    obs_dict = respostas.get("observacoes") or {}
+
+    etapas_nomes = {
+        "0": "Etapa 1 — Minha ideia",
+        "1": "Etapa 2 — Vamos testar",
+        "2": "Etapa 3 — O que aconteceu",
+        "3": "Etapa 4 — O que descobrimos"
+    }
+
+    obs_html = ""
+    if obs_dict:
+        for perg, resp in obs_dict.items():
+            texto_resp = resp.strip() if str(resp).strip() else "Não preenchido"
+            obs_html += f"""
+            <div style="margin-bottom:10px;">
+                <div style="font-weight:700;color:#111111;">{perg}</div>
+                <div style="color:#222222;margin-top:2px;">{texto_resp}</div>
+            </div>
+            """
+    else:
+        obs_html = f'<div style="color:#222222;">{respostas.get("observacao") or "Não preenchido"}</div>'
+
+    reacoes_html = ""
+    for k in ["0", "1", "2", "3"]:
+        val = reacoes.get(k, reacoes.get(int(k), "—"))
+        reacoes_html += f"<li><strong>{etapas_nomes[k]}:</strong> {val}</li>"
+
+    foto_html = ""
+    foto_b64 = registro.get("foto_base64")
+    foto_mime = registro.get("foto_mime") or "image/jpeg"
+    foto_nome = registro.get("foto_nome") or "foto_experimento"
+    if foto_b64:
+        foto_html = f"""
+        <div style="margin-top:16px;">
+            <div style="font-weight:800;margin-bottom:8px;">📷 Foto anexada ({foto_nome}):</div>
+            <img src="data:{foto_mime};base64,{foto_b64}" alt="{foto_nome}"
+                 style="max-width:100%;max-height:420px;border-radius:10px;border:2px solid #111111;" />
+        </div>
+        """
+
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Resumo — {registro.get("nome", "Pequeno Cientista")}</title>
+<style>
+  body {{ font-family: Arial, sans-serif; max-width: 780px; margin: 30px auto; padding: 24px; color: #111111; background: #FFFFFF; }}
+  .caixa {{ border: 2px solid #111111; border-radius: 14px; padding: 22px; }}
+  h1 {{ margin-top: 0; color: #1B4332; }}
+  .bloco {{ background: #F8FAFC; border-left: 5px solid #285747; padding: 12px 16px; margin: 14px 0; border-radius: 6px; }}
+  .rotulo {{ font-weight: 700; margin-bottom: 4px; }}
+</style>
+</head>
+<body>
+  <div class="caixa">
+    <h1>🏅 Cientista de Bolso — Registro de Investigação</h1>
+    <p><strong>Cientista:</strong> {registro.get("nome", "")} &nbsp;|&nbsp;
+       <strong>Turma:</strong> {registro.get("turma", "")} &nbsp;|&nbsp;
+       <strong>Data:</strong> {registro.get("data_atividade", "")}</p>
+    <p><strong>Investigação:</strong> {registro.get("titulo", "")}</p>
+
+    <div class="bloco">
+      <div class="rotulo">💭 Minha ideia (hipótese):</div>
+      <div>{respostas.get("hipotese") or "Não informada"}</div>
+    </div>
+
+    <div class="bloco">
+      <div class="rotulo">👀 O que aconteceu na observação:</div>
+      {obs_html}
+      {foto_html}
+    </div>
+
+    <div class="bloco">
+      <div class="rotulo">💡 O que eu aprendi:</div>
+      <div>{respostas.get("descoberta") or "Não preenchido"}</div>
+    </div>
+
+    <div class="bloco">
+      <div class="rotulo">⭐ Autoavaliação:</div>
+      <div>{respostas.get("autoavaliacao") or "Não informada"}</div>
+    </div>
+
+    <div class="bloco">
+      <div class="rotulo">😊 Como me senti em cada etapa:</div>
+      <ul>{reacoes_html}</ul>
+    </div>
+  </div>
+</body>
+</html>"""
+
+def exibir_resumo_bonito(registro):
+    """Renderiza o resumo formatado estilo atividade escolar, sem cara de código."""
+    respostas = registro.get("respostas") or {}
+    reacoes = registro.get("reacoes") or {}
+    obs_dict = respostas.get("observacoes") or {}
+
+    etapas_nomes = {
+        "0": "1. Eu acho que...",
+        "1": "2. Vamos testar!",
+        "2": "3. O que aconteceu?",
+        "3": "4. O que descobrimos!"
+    }
+
+    st.markdown('<div class="ficha-atividade">', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="ficha-cabecalho">'
+        f'<h3>🏅 {registro.get("titulo", "")}</h3>'
+        f'<p><strong>Cientista:</strong> {registro.get("nome", "")} &nbsp;•&nbsp; '
+        f'<strong>Turma:</strong> {registro.get("turma", "")} &nbsp;•&nbsp; '
+        f'<strong>Data:</strong> {registro.get("data_atividade", "")}</p>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f'<div class="ficha-bloco">'
+        f'<div class="ficha-rotulo">💭 Minha ideia inicial</div>'
+        f'<div class="ficha-valor">{respostas.get("hipotese") or "Não escolhida"}</div>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown('<div class="ficha-bloco"><div class="ficha-rotulo">👀 O que observei no teste</div>', unsafe_allow_html=True)
+    if obs_dict:
+        for perg, resp in obs_dict.items():
+            texto_resp = resp.strip() if str(resp).strip() else "Não respondido"
+            st.markdown(f'<p style="margin-bottom:8px;"><strong>{perg}</strong><br>{texto_resp}</p>', unsafe_allow_html=True)
+    else:
+        st.write(respostas.get("observacao") or "Não respondido")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    foto_b64 = registro.get("foto_base64")
+    foto_mime = registro.get("foto_mime") or "image/jpeg"
+    foto_nome = registro.get("foto_nome") or "Foto do experimento"
+    if foto_b64:
+        try:
+            img_bytes = base64.b64decode(foto_b64)
+            st.image(img_bytes, caption=f"📷 Foto anexada: {foto_nome}", use_container_width=True)
+        except Exception:
+            st.caption(f"📷 Foto anexada: {foto_nome}")
+
+    st.markdown(
+        f'<div class="ficha-bloco">'
+        f'<div class="ficha-rotulo">💡 O que eu aprendi</div>'
+        f'<div class="ficha-valor">{respostas.get("descoberta") or "Não preenchido"}</div>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        f'<div class="ficha-bloco">'
+        f'<div class="ficha-rotulo">⭐ Você entendeu por que isso acontece?</div>'
+        f'<div class="ficha-valor">{respostas.get("autoavaliacao") or "Não informado"}</div>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown('<div class="ficha-bloco"><div class="ficha-rotulo">😊 Como me senti em cada etapa</div>', unsafe_allow_html=True)
+    for k in ["0", "1", "2", "3"]:
+        val = reacoes.get(k, reacoes.get(int(k), "—"))
+        st.write(f"• **{etapas_nomes[k]}** {val}")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    st.markdown('</div>', unsafe_allow_html=True)
+
 def get_supabase():
     """Conecta se os segredos do Supabase estiverem configurados."""
     try:
@@ -664,6 +866,10 @@ if modo == "👧 Área do aluno":
                 st.session_state.respostas = {}
                 st.session_state.reacoes = {}
                 st.session_state.texto_pendente = None
+                st.session_state.foto_nome = None
+                st.session_state.foto_base64 = None
+                st.session_state.foto_mime = None
+                st.session_state.audio_bytes = None
                 st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
                 st.session_state.concluida = False
                 st.rerun()
@@ -675,6 +881,10 @@ if modo == "👧 Área do aluno":
             st.session_state.respostas = {}
             st.session_state.reacoes = {}
             st.session_state.texto_pendente = None
+            st.session_state.foto_nome = None
+            st.session_state.foto_base64 = None
+            st.session_state.foto_mime = None
+            st.session_state.audio_bytes = None
             st.session_state.iniciada_em = datetime.now().isoformat(timespec="seconds")
             st.session_state.concluida = False
             st.rerun()
@@ -767,8 +977,10 @@ if modo == "👧 Área do aluno":
                                     type=["png", "jpg", "jpeg"], key="foto_experimento")
             if foto:
                 st.image(foto, caption="Registro visual do experimento", use_container_width=True)
+                raw_img = foto.getvalue()
                 st.session_state.foto_nome = foto.name
-                st.session_state.foto_bytes = foto.getvalue()
+                st.session_state.foto_mime = foto.type or "image/jpeg"
+                st.session_state.foto_base64 = base64.b64encode(raw_img).decode("ascii")
             audio = st.audio_input("🎙️ Grave um áudio contando o que observou", key="audio_observacao")
             if audio:
                 st.audio(audio)
@@ -821,6 +1033,8 @@ if modo == "👧 Área do aluno":
                         "respostas": respostas,
                         "reacoes": reacoes,
                         "foto_nome": st.session_state.get("foto_nome"),
+                        "foto_mime": st.session_state.get("foto_mime"),
+                        "foto_base64": st.session_state.get("foto_base64"),
                         "audio_presente": bool(st.session_state.get("audio_bytes")),
                         "status": "Concluída",
                         "etapa_atual": 4,
@@ -832,29 +1046,23 @@ if modo == "👧 Área do aluno":
                     if save_submission(registro):
                         st.session_state.registro_final = registro
                         st.session_state.concluida = True
-                        st.success("Atividade enviada! Parabéns, Pequeno Cientista!")
+                        st.success("Atividade enviada com suas respostas e foto! Parabéns, Pequeno Cientista!")
                         st.balloons()
 
         if st.session_state.get("concluida") and st.session_state.get("registro_final"):
             registro = st.session_state.registro_final
             st.divider()
             st.title("🏅 Pequeno Cientista!")
-            st.success("Sua investigação foi concluída. Veja seu resumo!")
-            resumo = {
-                "Cientista": registro["nome"],
-                "Turma": registro["turma"],
-                "Data": registro["data_atividade"],
-                "Investigação": registro["titulo"],
-                "Respostas": registro["respostas"],
-                "Reações": registro["reacoes"],
-                "Autoavaliação": registro["respostas"].get("autoavaliacao", "")
-            }
-            st.json(resumo)
-            texto = "CIENTISTA DE BOLSO\nPEQUENO CIENTISTA\n\n" + json.dumps(resumo, ensure_ascii=False, indent=2)
-            st.download_button("⬇️ Baixar resumo", data=texto.encode("utf-8"),
-                               file_name="resumo_pequeno_cientista.txt",
-                               mime="text/plain", use_container_width=True)
-            st.caption("Este resumo em texto pode ser salvo ou enviado ao professor. O PDF/imagem pode ser acrescentado em uma próxima versão.")
+            st.success("Sua investigação foi concluída e enviada junto com o que você escreveu e anexou.")
+            exibir_resumo_bonito(registro)
+            html_resumo = montar_html_resumo(registro)
+            st.download_button(
+                "⬇️ Baixar atividade completa (com foto)",
+                data=html_resumo.encode("utf-8"),
+                file_name="resumo_pequeno_cientista.html",
+                mime="text/html",
+                use_container_width=True
+            )
 
         # Mensagens do professor para o aluno
         if st.session_state.get("atividade_id") and supabase:
@@ -893,17 +1101,7 @@ elif modo == "👩‍🏫 Área do professor":
                 precisa = any("Preciso de ajuda" in str(v) for v in reacoes.values())
                 titulo = f'{"🆘 " if precisa else ""}{reg.get("nome","Aluno")} — {reg.get("turma","")} — {reg.get("status","Em andamento")}'
                 with st.expander(titulo):
-                    st.write("**Investigação:**", reg.get("titulo", ""))
-                    st.write("**Data:**", reg.get("data_atividade", ""))
-                    st.write("**Etapa registrada:**", reg.get("etapa_atual", "—"))
-                    st.write("**Nível de leitura:**", reg.get("nivel_leitura", ""))
-                    if precisa:
-                        st.error("Este aluno marcou 'Preciso de ajuda' em pelo menos uma etapa.")
-                    st.markdown("**Respostas**")
-                    st.json(reg.get("respostas", {}))
-                    st.markdown("**Reações**")
-                    st.json(reacoes)
-                    st.write("Foto anexada:", reg.get("foto_nome") or "Não")
+                    exibir_resumo_bonito(reg)
                     st.write("Áudio de observação:", "Sim" if reg.get("audio_presente") else "Não")
                     feedback = st.text_area("Enviar retorno em texto", key=f"feedback_{reg.get('id')}")
                     missao = st.text_area("Liberar missão extra", key=f"missao_{reg.get('id')}",
@@ -916,7 +1114,7 @@ elif modo == "👩‍🏫 Área do professor":
                         }):
                             st.success("Retorno atualizado.")
                             st.rerun()
-            st.caption("Use o botão de atualizar do navegador para consultar novos envios. Atualização automática em tempo real e arquivos de mídia no armazenamento compartilhado exigem configuração adicional.")
+            st.caption("Use o botão de atualizar do navegador para consultar novos envios.")
     elif senha:
         st.error("Senha incorreta.")
 
