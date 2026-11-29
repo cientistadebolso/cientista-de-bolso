@@ -615,7 +615,7 @@ def cenas_padrao_para_tema(passos=None):
         }
     ]
 
-# ---------- Dados das investigações ----------
+# ---------- Dados das investigações padrão ----------
 investigacoes = {
     "pao": {
         "titulo": "Por que o pão cresce?", "emoji": "🍞",
@@ -920,6 +920,51 @@ Regras importantes:
             for _ in dados_gerados["observacoes"]
         ]
     return dados_gerados, None
+
+def criar_investigacao_manual(titulo, emoji, hipoteses_lista, materiais_lista, passos_lista, observacoes_lista, explicacao, cuidado):
+    titulo_limpo = titulo.strip()
+    hips = [h.strip() for h in hipoteses_lista if h.strip()] or [
+        "Acontece uma mudança por causa da interação entre os materiais.",
+        "Nada muda durante a observação.",
+        "O resultado depende apenas do tempo."
+    ]
+    mats = [m.strip() for m in materiais_lista if m.strip()] or ["Materiais simples de observação", "Apoio de um adulto"]
+    p_list = [p.strip() for p in passos_lista if p.strip()] or [
+        "Organize os materiais com cuidado.",
+        "Faça a observação passo a passo.",
+        "Anote o que você percebeu."
+    ]
+    obs_list = [o.strip() for o in observacoes_lista if o.strip()] or [
+        "O que mudou durante a observação?",
+        "O que você percebeu de mais interessante?"
+    ]
+    opcoes_obs = [
+        ["Sim, percebi uma mudança clara durante o teste.", "Percebi uma mudança pequena.", "Não percebi mudança."]
+        for _ in obs_list
+    ]
+    expl = explicacao.strip() or f"Nesta investigação sobre '{titulo_limpo}', observamos os fatos com atenção e comparamos nossas ideias iniciais com o que aconteceu na prática."
+    curta = expl[:240]
+    cuid = cuidado.strip() or "Faça a atividade com supervisão de um adulto e em local seguro."
+
+    return {
+        "titulo": titulo_limpo,
+        "emoji": (emoji or "🔬").strip(),
+        "imagem": "",
+        "legenda_imagem": "Tutorial visual em etapas: acompanhe devagar cada passo",
+        "hipoteses": hips,
+        "materiais": mats,
+        "passos": p_list,
+        "sensoriais": [
+            "VISUAL: observe bem as cores, formas ou movimentos.",
+            "TOQUE/CUIDADO: manuseie tudo com atenção e segurança."
+        ],
+        "observacoes": obs_list,
+        "opcoes_observacoes": opcoes_obs,
+        "explicacao": expl,
+        "curta": curta,
+        "cuidado": cuid,
+        "apoio": ["observar", "testar", "mudança", "resultado", "descoberta"]
+    }
 
 def melhorar_resposta_ia(pergunta, rascunho_aluno, titulo_investigacao):
     prompt = f"""
@@ -1239,6 +1284,7 @@ supabase = get_supabase()
 def load_config_professor():
     padrao_modo = "Liberar respostas prontas e IA (estudo)"
     padrao_mostrar = True
+    padrao_perguntas = {}
     if supabase:
         try:
             res = supabase.table("respostas_alunos").select("*").eq("id", CONFIG_RECORD_ID).limit(1).execute()
@@ -1246,19 +1292,30 @@ def load_config_professor():
                 cfg = (res.data[0].get("respostas") or {}).get("config_professor") or {}
                 modo_salvo = cfg.get("modo_ajuda_professor") or padrao_modo
                 mostrar_salvo = bool(cfg.get("mostrar_ajuda_professor", padrao_mostrar))
+                perguntas_salvas = cfg.get("perguntas_professor") or {}
+                if not isinstance(perguntas_salvas, dict):
+                    perguntas_salvas = {}
                 st.session_state.modo_ajuda_professor = modo_salvo
                 st.session_state.mostrar_ajuda_professor = mostrar_salvo
-                return modo_salvo, mostrar_salvo
+                st.session_state.perguntas_professor = perguntas_salvas
+                return modo_salvo, mostrar_salvo, perguntas_salvas
         except Exception:
             pass
+    perg_sessao = st.session_state.get("perguntas_professor", padrao_perguntas)
+    if not isinstance(perg_sessao, dict):
+        perg_sessao = {}
     return (
         st.session_state.get("modo_ajuda_professor", padrao_modo),
         st.session_state.get("mostrar_ajuda_professor", padrao_mostrar),
+        perg_sessao,
     )
 
-def save_config_professor(modo_ajuda, mostrar_ajuda):
+def save_config_professor(modo_ajuda, mostrar_ajuda, perguntas_prof=None):
+    if perguntas_prof is None:
+        perguntas_prof = st.session_state.get("perguntas_professor") or {}
     st.session_state.modo_ajuda_professor = modo_ajuda
     st.session_state.mostrar_ajuda_professor = mostrar_ajuda
+    st.session_state.perguntas_professor = perguntas_prof
     if supabase:
         try:
             registro_cfg = {
@@ -1271,7 +1328,8 @@ def save_config_professor(modo_ajuda, mostrar_ajuda):
                 "respostas": {
                     "config_professor": {
                         "modo_ajuda_professor": modo_ajuda,
-                        "mostrar_ajuda_professor": bool(mostrar_ajuda)
+                        "mostrar_ajuda_professor": bool(mostrar_ajuda),
+                        "perguntas_professor": perguntas_prof
                     }
                 },
                 "status": "Configuração",
@@ -1336,8 +1394,14 @@ def limpar_investigacao_atual():
     ]:
         st.session_state.pop(chave_limpar, None)
 
-# Configurações pedagógicas controladas pelo professor
-modo_ajuda_ativo, mostrar_ajuda_no_resumo = load_config_professor()
+# Configurações pedagógicas e perguntas personalizadas controladas pelo professor
+modo_ajuda_ativo, mostrar_ajuda_no_resumo, perguntas_professor = load_config_professor()
+
+# Monta catálogo completo de investigações (padrão + criadas pelo professor)
+catalogo_investigacoes = dict(investigacoes)
+for p_id, p_dados in perguntas_professor.items():
+    if isinstance(p_dados, dict) and p_dados.get("titulo"):
+        catalogo_investigacoes[p_id] = p_dados
 
 # ---------- Cabeçalho ----------
 st.title("🔬 Cientista de Bolso")
@@ -1345,8 +1409,15 @@ st.markdown("Toda pergunta pode virar uma descoberta!")
 st.markdown("Aqui, vamos observar, pensar e investigar uma coisa de cada vez.")
 st.divider()
 
-# ---------- Navegação ----------
+# ---------- Navegação e Identificação na barra lateral ----------
 modo = st.sidebar.radio("Acesso", ["👧 Área do aluno", "👩‍🏫 Área do professor"])
+
+if modo == "👧 Área do aluno":
+    st.sidebar.divider()
+    st.sidebar.subheader("🧒 Identificação do aluno")
+    nome = st.sidebar.text_input("Nome completo *", key="aluno_nome")
+    turma = st.sidebar.text_input("Turma *", key="aluno_turma")
+    data_atividade = st.sidebar.date_input("Data", value=date.today(), key="data_atividade")
 
 if modo == "👧 Área do aluno":
     if modo_ajuda_ativo == "Bloquear ajuda e IA (avaliação)":
@@ -1361,19 +1432,11 @@ if modo == "👧 Área do aluno":
                      ["Ainda não leio", "Estou começando a ler", "Já leio bem"],
                      key="nivel_leitura")
 
-    with st.container(border=True):
-        st.subheader("🧒 Antes de começar")
-        c1, c2 = st.columns(2)
-        with c1:
-            nome = st.text_input("Nome completo *", key="aluno_nome")
-        with c2:
-            turma = st.text_input("Turma *", key="aluno_turma")
-        data_atividade = st.date_input("Data", value=date.today(), key="data_atividade")
+    if not nome.strip() or not turma.strip():
+        st.info("👈 Preencha seu **Nome completo** e sua **Turma** na barra lateral antes de começar.")
 
     st.subheader("🔎 O que você quer descobrir?")
-    opcoes = {"Por que o pão cresce?": "pao",
-              "Para onde vai a água da poça?": "poca",
-              "Por que o coração acelera quando corremos?": "coracao"}
+    opcoes = {dados_item["titulo"]: chave_item for chave_item, dados_item in catalogo_investigacoes.items()}
     escolha = st.selectbox("Escolha uma pergunta:", ["Escolha uma pergunta..."] + list(opcoes))
     pergunta_personalizada = st.text_input("Ou escreva sua própria pergunta:")
     chave = opcoes.get(escolha)
@@ -1394,7 +1457,7 @@ if modo == "👧 Área do aluno":
 
     if st.button("🔬 COMEÇAR A INVESTIGAR", use_container_width=True):
         if not nome.strip() or not turma.strip():
-            st.error("Preencha seu nome completo e sua turma antes de começar.")
+            st.error("Preencha seu nome completo e sua turma na barra lateral antes de começar.")
         elif not texto_pergunta:
             st.warning("Escolha ou escreva uma pergunta primeiro.")
         elif chave == "ia":
@@ -1431,7 +1494,7 @@ if modo == "👧 Área do aluno":
         if st.session_state.investigacao == "ia" and st.session_state.get("dados_ia"):
             dados = st.session_state.dados_ia
         else:
-            dados = investigacoes[st.session_state.investigacao]
+            dados = catalogo_investigacoes.get(st.session_state.investigacao, investigacoes["pao"])
 
         etapa = st.session_state.get("etapa", 0)
         st.divider()
@@ -1571,7 +1634,7 @@ if modo == "👧 Área do aluno":
             st.divider()
             if st.button("🏁 CONCLUIR E ENVIAR RESPOSTAS", use_container_width=True, type="primary"):
                 if not st.session_state.get("aluno_nome", "").strip() or not st.session_state.get("aluno_turma", "").strip():
-                    st.error("Precisamos do nome completo e da turma para enviar.")
+                    st.error("Precisamos do nome completo e da turma na barra lateral para enviar.")
                 else:
                     respostas["ajudas_usadas"] = dict(st.session_state.get("ajudas_usadas") or {})
                     audio_b64_final = st.session_state.get("audio_base64")
@@ -1645,7 +1708,7 @@ if modo == "👧 Área do aluno":
 
 elif modo == "👩‍🏫 Área do professor":
     st.title("👩‍🏫 Painel do professor")
-    st.write("Acompanhe as atividades enviadas, o uso de ajuda na escrita e quem precisa de apoio.")
+    st.write("Acompanhe as atividades enviadas, adicione perguntas e controle o uso de ajuda.")
     senha_configurada = st.secrets.get("SENHA_PROFESSOR", os.getenv("SENHA_PROFESSOR", ""))
     if not senha_configurada:
         st.warning("Configure SENHA_PROFESSOR nos Secrets do Streamlit antes de usar este painel com alunos.")
@@ -1674,11 +1737,118 @@ elif modo == "👩‍🏫 Área do professor":
                 key="controle_mostrar_ajuda_check"
             )
             if st.button("💾 Salvar configuração para a turma", key="btn_salvar_cfg_prof", use_container_width=True):
-                if save_config_professor(novo_modo_ajuda, novo_mostrar_ajuda):
+                if save_config_professor(novo_modo_ajuda, novo_mostrar_ajuda, perguntas_professor):
                     st.success("Configuração salva e aplicada para os alunos!")
                     st.rerun()
                 else:
                     st.warning("Não foi possível gravar no banco compartilhado; mantido na sessão atual.")
+
+        with st.expander("➕ Adicionar perguntas para os alunos (com ou sem IA)", expanded=False):
+            tipo_criacao = st.radio(
+                "Como você quer criar a pergunta?",
+                ["Sem IA (escrever tudo manualmente)", "Com IA (gerar investigação completa a partir da pergunta)"],
+                key="tipo_criacao_pergunta_prof"
+            )
+            titulo_nova = st.text_input(
+                "Pergunta de investigação *",
+                placeholder="Ex.: Por que o gelo derrete mais rápido no prato?",
+                key="prof_nova_pergunta_titulo"
+            )
+            emoji_nova = st.text_input("Emoji", value="🔬", max_chars=4, key="prof_nova_pergunta_emoji")
+
+            if tipo_criacao == "Sem IA (escrever tudo manualmente)":
+                hip_txt = st.text_area(
+                    "Hipóteses (uma por linha)",
+                    value="O calor faz o gelo virar água líquida.\nO gelo some sem deixar nada.\nO gelo fica mais frio ainda.",
+                    height=100,
+                    key="prof_nova_hipoteses"
+                )
+                mat_txt = st.text_area(
+                    "Materiais (um por linha)",
+                    value="Cubos de gelo\nDois pratinhos\nUm local iluminado ou morno",
+                    height=90,
+                    key="prof_nova_materiais"
+                )
+                passos_txt = st.text_area(
+                    "Passo a passo (um por linha)",
+                    value="Coloque um cubo de gelo em cada prato.\nDeixe um prato em observação por alguns minutos.\nObserve o que muda no gelo.",
+                    height=100,
+                    key="prof_nova_passos"
+                )
+                obs_txt = st.text_area(
+                    "Perguntas de observação para a Etapa 3 (uma por linha)",
+                    value="O gelo mudou de forma ou de tamanho?\nApareceu água líquida no prato?",
+                    height=90,
+                    key="prof_nova_observacoes"
+                )
+                expl_txt = st.text_area(
+                    "Explicação científica para a Etapa 4",
+                    placeholder="Escreva uma explicação simples para a criança...",
+                    height=90,
+                    key="prof_nova_explicacao"
+                )
+                cuid_txt = st.text_input(
+                    "Aviso de cuidado",
+                    value="Faça a observação com supervisão de um adulto.",
+                    key="prof_nova_cuidado"
+                )
+
+                if st.button("➕ Salvar pergunta na lista da turma", key="btn_add_pergunta_manual", use_container_width=True):
+                    if not titulo_nova.strip():
+                        st.error("Digite a pergunta antes de salvar.")
+                    else:
+                        nova_chave = f"prof_{uuid.uuid4().hex[:8]}"
+                        nova_inv = criar_investigacao_manual(
+                            titulo_nova,
+                            emoji_nova,
+                            hip_txt.splitlines(),
+                            mat_txt.splitlines(),
+                            passos_txt.splitlines(),
+                            obs_txt.splitlines(),
+                            expl_txt,
+                            cuid_txt
+                        )
+                        atualizadas = dict(perguntas_professor)
+                        atualizadas[nova_chave] = nova_inv
+                        if save_config_professor(modo_ajuda_ativo, mostrar_ajuda_no_resumo, atualizadas):
+                            st.success("Pergunta adicionada para os alunos!")
+                            st.rerun()
+                        else:
+                            st.warning("Salvo na sessão atual; verifique a conexão com o Supabase para compartilhar.")
+            else:
+                if st.button("✨ Gerar com IA e adicionar para a turma", key="btn_add_pergunta_ia", use_container_width=True):
+                    if not titulo_nova.strip():
+                        st.error("Digite a pergunta antes de pedir para a IA.")
+                    else:
+                        with st.spinner("🤖 Montando a investigação com a IA..."):
+                            dados_gerados, erro_geracao = gerar_investigacao_ia(titulo_nova.strip())
+                        if erro_geracao:
+                            st.warning(erro_geracao)
+                        else:
+                            if emoji_nova.strip():
+                                dados_gerados["emoji"] = emoji_nova.strip()
+                            nova_chave = f"prof_ia_{uuid.uuid4().hex[:8]}"
+                            atualizadas = dict(perguntas_professor)
+                            atualizadas[nova_chave] = dados_gerados
+                            if save_config_professor(modo_ajuda_ativo, mostrar_ajuda_no_resumo, atualizadas):
+                                st.success("Investigação gerada pela IA e adicionada para os alunos!")
+                                st.rerun()
+                            else:
+                                st.warning("Gerada na sessão atual; verifique a conexão com o Supabase para compartilhar.")
+
+            if perguntas_professor:
+                st.divider()
+                st.markdown("**Perguntas adicionadas pelo professor:**")
+                for p_id, p_obj in list(perguntas_professor.items()):
+                    c_p1, c_p2 = st.columns([4, 1])
+                    with c_p1:
+                        st.write(f'{p_obj.get("emoji", "🔬")} {p_obj.get("titulo", "")}')
+                    with c_p2:
+                        if st.button("🗑️", key=f"del_perg_{p_id}", help="Remover pergunta"):
+                            atualizadas = dict(perguntas_professor)
+                            atualizadas.pop(p_id, None)
+                            save_config_professor(modo_ajuda_ativo, mostrar_ajuda_no_resumo, atualizadas)
+                            st.rerun()
 
         if not supabase:
             st.warning("Modo de demonstração: sem Supabase, só aparecem registros desta sessão. Para acompanhar vários alunos em tempo real, configure o banco compartilhado.")
