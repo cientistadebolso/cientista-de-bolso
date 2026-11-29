@@ -1041,11 +1041,11 @@ def exibir_pagina_inicial():
     c_ini1, c_ini2 = st.columns(2)
     with c_ini1:
         if st.button("👧 Ir para a Área do aluno", key="btn_ir_aluno_home", use_container_width=True):
-            st.session_state.modo_nav = "👧 Área do aluno"
+            st.session_state.destino_nav_pendente = "👧 Área do aluno"
             st.rerun()
     with c_ini2:
         if st.button("👩‍🏫 Ir para a Área do professor", key="btn_ir_prof_home", use_container_width=True):
-            st.session_state.modo_nav = "👩‍🏫 Área do professor"
+            st.session_state.destino_nav_pendente = "👩‍🏫 Área do professor"
             st.rerun()
 
 def registrar_ajuda(idx_pergunta, pergunta_texto, tipo_ajuda):
@@ -1471,6 +1471,9 @@ for p_id, p_dados in perguntas_professor.items():
 opcoes_acesso = ["🏠 Início", "👧 Área do aluno", "👩‍🏫 Área do professor"]
 if "modo_nav" not in st.session_state or st.session_state.modo_nav not in opcoes_acesso:
     st.session_state.modo_nav = "🏠 Início"
+
+if st.session_state.get("destino_nav_pendente") in opcoes_acesso:
+    st.session_state.modo_nav = st.session_state.pop("destino_nav_pendente")
 
 modo = st.sidebar.radio("Acesso", opcoes_acesso, key="modo_nav")
 
