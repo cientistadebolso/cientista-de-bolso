@@ -1833,10 +1833,11 @@ elif modo == "👧 Área do aluno":
                     r for r in todos_regs
                     if normalizar_chave_aluno(r.get("nome"), r.get("turma")) == chave_atual
                 ]
-                meus_regs = [
-                    r for r in regs_aluno
-                    if str(((r.get("respostas") or {}).get("pin_aluno") or "")).strip() == pin_aluno.strip()
-                ]
+                meus_regs = []
+                for r in regs_aluno:
+                    pin_salvo = str(((r.get("respostas") or {}).get("pin_aluno") or "")).strip()
+                    if not pin_salvo or pin_salvo == pin_aluno.strip():
+                        meus_regs.append(r)
 
                 if not meus_regs:
                     st.error("Não encontramos atividades suas com esse nome, turma e PIN.")
